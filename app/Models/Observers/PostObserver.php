@@ -11,6 +11,7 @@ use App\Models\TimelineEntry;
 use App\Models\User;
 use App\Notifications\PostQuoted;
 use App\Notifications\PostReplied;
+use App\Services\Feed\HotScore;
 use App\Services\Posts\MediaService;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -25,6 +26,7 @@ class PostObserver
         if ($post->parent_id !== null) {
             Post::whereKey($post->parent_id)->increment('replies_count');
             $parent = Post::find($post->parent_id);
+            app(HotScore::class)->refresh($post->parent_id);
         }
 
         if ($post->parent_id === null) {
@@ -46,6 +48,7 @@ class PostObserver
 
         if ($post->quoted_post_id !== null) {
             Post::whereKey($post->quoted_post_id)->increment('quotes_count');
+            app(HotScore::class)->refresh($post->quoted_post_id);
 
             $quoted = Post::find($post->quoted_post_id);
 
@@ -70,12 +73,16 @@ class PostObserver
             Post::whereKey($post->parent_id)
                 ->where('replies_count', '>', 0)
                 ->decrement('replies_count');
+
+            app(HotScore::class)->refresh($post->parent_id);
         }
 
         if ($post->quoted_post_id !== null) {
             Post::whereKey($post->quoted_post_id)
                 ->where('quotes_count', '>', 0)
                 ->decrement('quotes_count');
+
+            app(HotScore::class)->refresh($post->quoted_post_id);
         }
 
         TimelineEntry::query()->where('post_id', $post->id)->delete();

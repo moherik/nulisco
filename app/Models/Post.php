@@ -260,6 +260,18 @@ class Post extends Model
         $query->orderByDesc('created_at')->orderByDesc('id');
     }
 
+    /**
+     * Rank posts by their time-decayed engagement score.
+     *
+     * @param  Builder<Post>  $query
+     */
+    public function scopeHot(Builder $query): void
+    {
+        $query->orderByDesc('hot_score')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
+
     public function isArticle(): bool
     {
         return $this->type === PostType::Article;

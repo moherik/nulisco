@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\PostResource;
 use App\Models\Post;
+use App\Models\TimelineEntry;
+use App\Services\Feed\FollowingFeedBuilder;
+use App\Services\Feed\ForYouFeedBuilder;
 use App\Support\ScrollPayload;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -12,6 +15,11 @@ use Inertia\ScrollMetadata;
 
 class FeedController extends Controller
 {
+    public function __construct(
+        protected ForYouFeedBuilder $forYou,
+        protected FollowingFeedBuilder $following,
+    ) {}
+
     /**
      * Display the main feed.
      */
@@ -19,39 +27,11 @@ class FeedController extends Controller
     {
         $tab = $request->query('tab') === 'following' ? 'following' : 'foryou';
 
-        $viewer = $request->user();
         $perPage = (int) config('nulisco.posts.feed_page_size', 20);
 
-        $query = Post::query()
-            ->published()
-            ->visibleTo($viewer)
-            ->topLevel()
-            ->recent()
-            ->with(['author', 'media', 'quotedPost.author', 'quotedPost.media'])
-            ->withViewerState($viewer);
-
-        if ($tab === 'following') {
-            $authorIds = [];
-
-            if ($viewer !== null) {
-                $authorIds = $viewer->following()->pluck('following_id')->all();
-                $authorIds[] = $viewer->id;
-            }
-
-            if ($authorIds === []) {
-                $query->whereRaw('1 = 0');
-            } else {
-                $query->whereIn('user_id', $authorIds);
-            }
-        }
-
-        $paginator = $query->cursorPaginate($perPage)->withQueryString();
-
-        $packed = ScrollPayload::pack(
-            $paginator,
-            fn (Post $post, Request $request): array => PostResource::make($post)->resolve($request),
-            $request,
-        );
+        $packed = $tab === 'following'
+            ? $this->packFollowing($request, $perPage)
+            : $this->packForYou($request, $perPage);
 
         return Inertia::render('Feed', [
             'tab' => $tab,
@@ -60,5 +40,41 @@ class FeedController extends Controller
                 metadata: fn (): ScrollMetadata => $packed['metadata'],
             ),
         ]);
+    }
+
+    /**
+     * @return array{payload: array<string, mixed>, metadata: ScrollMetadata}
+     */
+    protected function packForYou(Request $request, int $perPage): array
+    {
+        $paginator = $this->forYou
+            ->query($request->user())
+            ->cursorPaginate($perPage)
+            ->withQueryString();
+
+        return ScrollPayload::pack(
+            $paginator,
+            fn (Post $post, Request $request): array => PostResource::make($post)->resolve($request),
+            $request,
+        );
+    }
+
+    /**
+     * @return array{payload: array<string, mixed>, metadata: ScrollMetadata}
+     */
+    protected function packFollowing(Request $request, int $perPage): array
+    {
+        $paginator = $this->following
+            ->entries($request->user())
+            ->cursorPaginate($perPage)
+            ->withQueryString();
+
+        return ScrollPayload::pack(
+            $paginator,
+            fn (TimelineEntry $entry, Request $request): ?array => $entry->post !== null
+                ? PostResource::make($entry->post)->resolve($request)
+                : null,
+            $request,
+        );
     }
 }

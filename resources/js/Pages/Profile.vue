@@ -4,6 +4,7 @@ import { InfiniteScroll, Link, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Avatar from '@/Components/Ui/Avatar.vue';
 import Icon from '@/Components/Ui/Icon.vue';
+import TabBar from '@/Components/Ui/TabBar.vue';
 import PostCard from '@/Components/Post/PostCard.vue';
 import FollowButton from '@/Components/User/FollowButton.vue';
 import { useRoute } from '@/Composables/useRoute';
@@ -11,6 +12,7 @@ import { compactNumber } from '@/Composables/useFormatters';
 
 const props = defineProps({
     profile: { type: Object, required: true },
+    tab: { type: String, default: 'posts' },
     posts: { type: Object, default: () => ({ data: [] }) },
 });
 
@@ -35,6 +37,65 @@ watch(
 const onFollowUpdated = (result) => {
     followersCount.value = Number(result.followers_count ?? followersCount.value);
 };
+
+const tabs = computed(() => {
+    const definitions = [
+        { key: 'posts', label: 'Postingan' },
+        { key: 'replies', label: 'Balasan' },
+        { key: 'media', label: 'Media' },
+    ];
+
+    if (props.profile.is_self) {
+        definitions.push({ key: 'likes', label: 'Suka' });
+    }
+
+    return definitions.map((definition) => ({
+        ...definition,
+        href:
+            definition.key === 'posts'
+                ? route('profile.show', { username: props.profile.username })
+                : route('profile.show', { username: props.profile.username, tab: definition.key }),
+    }));
+});
+
+const followersHref = computed(() =>
+    route.has('profile.followers')
+        ? route('profile.followers', { username: props.profile.username })
+        : null,
+);
+
+const followingHref = computed(() =>
+    route.has('profile.following')
+        ? route('profile.following', { username: props.profile.username })
+        : null,
+);
+
+const emptyState = computed(() => {
+    const states = {
+        posts: {
+            icon: 'pen',
+            title: 'Belum ada postingan',
+            body: `${props.profile.name} belum membagikan cerita apa pun.`,
+        },
+        replies: {
+            icon: 'message',
+            title: 'Belum ada balasan',
+            body: `${props.profile.name} belum membalas postingan siapa pun.`,
+        },
+        media: {
+            icon: 'image',
+            title: 'Belum ada media',
+            body: 'Postingan bergambar atau bervideo akan muncul di tab ini.',
+        },
+        likes: {
+            icon: 'heart',
+            title: 'Belum ada yang disukai',
+            body: 'Postingan yang Anda sukai akan muncul di tab ini.',
+        },
+    };
+
+    return states[props.tab] ?? states.posts;
+});
 </script>
 
 <template>
@@ -69,18 +130,26 @@ const onFollowUpdated = (result) => {
                             </strong>
                             Postingan
                         </span>
-                        <span>
+                        <component
+                            :is="followersHref ? Link : 'span'"
+                            :href="followersHref ?? undefined"
+                            :class="followersHref ? 'transition hover:text-zinc-900' : ''"
+                        >
                             <strong class="font-semibold text-zinc-900">
                                 {{ compactNumber(followersCount) }}
                             </strong>
                             Pengikut
-                        </span>
-                        <span>
+                        </component>
+                        <component
+                            :is="followingHref ? Link : 'span'"
+                            :href="followingHref ?? undefined"
+                            :class="followingHref ? 'transition hover:text-zinc-900' : ''"
+                        >
                             <strong class="font-semibold text-zinc-900">
                                 {{ compactNumber(profile.following_count ?? 0) }}
                             </strong>
                             Mengikuti
-                        </span>
+                        </component>
                     </div>
                 </div>
             </div>
@@ -108,8 +177,11 @@ const onFollowUpdated = (result) => {
             </div>
         </div>
 
+        <TabBar :tabs="tabs" :active="tab" />
+
         <InfiniteScroll
             v-if="hasPosts"
+            :key="tab"
             data="posts"
             :buffer="400"
             class="divide-y divide-zinc-200"
@@ -132,13 +204,13 @@ const onFollowUpdated = (result) => {
             class="flex flex-col items-center justify-center px-6 py-20 text-center"
         >
             <div class="grid h-16 w-16 place-items-center rounded-2xl bg-violet-50 text-violet-600">
-                <Icon name="pen" :size="30" />
+                <Icon :name="emptyState.icon" :size="30" />
             </div>
             <h2 class="mt-5 text-lg font-semibold tracking-tight text-zinc-900">
-                Belum ada postingan
+                {{ emptyState.title }}
             </h2>
             <p class="mt-2 max-w-sm text-sm leading-relaxed text-zinc-500">
-                {{ profile.name }} belum membagikan cerita apa pun.
+                {{ emptyState.body }}
             </p>
         </div>
     </AppLayout>

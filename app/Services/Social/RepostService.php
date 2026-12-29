@@ -8,10 +8,15 @@ use App\Models\Repost;
 use App\Models\TimelineEntry;
 use App\Models\User;
 use App\Notifications\PostReposted;
+use App\Services\Feed\HotScore;
 use Illuminate\Support\Facades\DB;
 
 class RepostService
 {
+    public function __construct(
+        protected HotScore $hotScore,
+    ) {}
+
     /**
      * @return array{active: bool, count: int}
      */
@@ -38,6 +43,10 @@ class RepostService
             return $inserted > 0;
         });
 
+        if ($created) {
+            $this->hotScore->refresh($post->id);
+        }
+
         if ($created && $post->user_id !== $user->id) {
             $post->author?->notify(new PostReposted($user, $post));
         }
@@ -53,7 +62,7 @@ class RepostService
      */
     public function unrepost(User $user, Post $post): array
     {
-        DB::transaction(function () use ($user, $post): void {
+        $changed = DB::transaction(function () use ($user, $post): bool {
             $deleted = Repost::query()
                 ->where('user_id', $user->id)
                 ->where('post_id', $post->id)
@@ -70,7 +79,13 @@ class RepostService
                     ->where('type', TimelineEntryType::Repost->value)
                     ->delete();
             }
+
+            return $deleted > 0;
         });
+
+        if ($changed) {
+            $this->hotScore->refresh($post->id);
+        }
 
         return [
             'active' => false,

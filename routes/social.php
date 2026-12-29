@@ -8,6 +8,14 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RepostController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/@{username}/followers', [ProfileController::class, 'followers'])
+    ->where('username', '[A-Za-z0-9_]+')
+    ->name('profile.followers');
+
+Route::get('/@{username}/following', [ProfileController::class, 'following'])
+    ->where('username', '[A-Za-z0-9_]+')
+    ->name('profile.following');
+
 Route::get('/@{username}', [ProfileController::class, 'show'])
     ->where('username', '[A-Za-z0-9_]+')
     ->name('profile.show');

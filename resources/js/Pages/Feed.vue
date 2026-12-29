@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { InfiniteScroll, Link, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Icon from '@/Components/Ui/Icon.vue';
+import TabBar from '@/Components/Ui/TabBar.vue';
 import Composer from '@/Components/Post/Composer.vue';
 import PostCard from '@/Components/Post/PostCard.vue';
 import { useRoute } from '@/Composables/useRoute';
@@ -36,24 +37,7 @@ const tabs = computed(() => [
 
 <template>
     <AppLayout title="Beranda">
-        <div class="border-b border-zinc-200">
-            <div class="flex">
-                <Link
-                    v-for="item in tabs"
-                    :key="item.key"
-                    :href="item.href"
-                    preserve-scroll
-                    class="relative flex-1 px-4 py-3 text-center text-sm font-semibold transition"
-                    :class="tab === item.key ? 'text-zinc-900' : 'text-zinc-500 hover:text-zinc-800'"
-                >
-                    {{ item.label }}
-                    <span
-                        v-if="tab === item.key"
-                        class="absolute inset-x-6 bottom-0 h-0.5 rounded-full bg-zinc-900"
-                    />
-                </Link>
-            </div>
-        </div>
+        <TabBar :tabs="tabs" :active="tab" />
 
         <div v-if="user" class="border-b border-zinc-200">
             <Composer mode="inline" />
@@ -61,6 +45,7 @@ const tabs = computed(() => [
 
         <InfiniteScroll
             v-if="hasPosts"
+            :key="tab"
             data="posts"
             :buffer="400"
             class="divide-y divide-zinc-200"

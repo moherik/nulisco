@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Models\Post;
 use App\Models\PostMedia;
+use App\Models\Tag;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -52,6 +53,13 @@ class PostResource extends JsonResource
                 : [],
             'parent_id' => $post->parent_id,
             'root_id' => $post->root_id,
+            'tags' => $post->relationLoaded('tags')
+                ? $post->tags->map(fn (Tag $tag): array => [
+                    'id' => $tag->id,
+                    'slug' => $tag->slug,
+                    'name' => $tag->name,
+                ])->values()->all()
+                : [],
             'quoted_post' => $this->quotedPostData($post),
             'counts' => [
                 'likes' => $post->likes_count,

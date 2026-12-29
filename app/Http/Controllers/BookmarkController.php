@@ -33,7 +33,7 @@ class BookmarkController extends Controller
             ->whereHas('post', fn ($query) => $query->published()->visibleTo($viewer))
             ->with(['post' => function ($query) use ($viewer): void {
                 $query->withViewerState($viewer)
-                    ->with(['author', 'media', 'quotedPost.author', 'quotedPost.media']);
+                    ->with(['author', 'media', 'quotedPost.author', 'quotedPost.media', 'tags']);
             }])
             ->orderByDesc('created_at')
             ->orderByDesc('id')

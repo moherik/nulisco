@@ -2,6 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Resources\UserSummaryResource;
+use App\Models\User;
+use App\Services\Discovery\TrendingTags;
+use App\Services\Discovery\WhoToFollow;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
@@ -54,6 +58,12 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'unreadNotificationsCount' => fn () => $user ? $user->unreadNotifications()->count() : 0,
+            'trends' => fn () => app(TrendingTags::class)->top(),
+            'suggestedUsers' => fn () => app(WhoToFollow::class)
+                ->forUser($user)
+                ->map(fn (User $suggestion): array => UserSummaryResource::make($suggestion)->resolve($request))
+                ->values()
+                ->all(),
             'config' => fn () => [
                 'app_name' => config('app.name'),
                 'posts' => config('nulisco.posts'),

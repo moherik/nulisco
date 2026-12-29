@@ -13,7 +13,7 @@ class FeedTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_feed_lists_latest_top_level_public_posts(): void
+    public function test_feed_lists_hot_top_level_public_posts(): void
     {
         $older = Post::factory()->create([
             'body' => 'Postingan lama',
@@ -23,7 +23,7 @@ class FeedTest extends TestCase
             'body' => 'Postingan baru',
             'created_at' => now()->subMinute(),
         ]);
-        Post::factory()->reply($older)->create();
+        Post::factory()->reply($newer)->create();
         Post::factory()->hidden()->create();
         Post::factory()->followersOnly()->create();
 
@@ -76,7 +76,7 @@ class FeedTest extends TestCase
             );
     }
 
-    public function test_following_tab_shows_posts_from_followed_accounts_and_self(): void
+    public function test_following_tab_shows_timeline_entries_from_followed_accounts(): void
     {
         $viewer = User::factory()->create();
         $followed = User::factory()->create();
@@ -84,7 +84,7 @@ class FeedTest extends TestCase
 
         Follow::factory()->by($viewer)->to($followed)->create();
 
-        $ownPost = Post::factory()->create([
+        Post::factory()->create([
             'user_id' => $viewer->id,
             'created_at' => now()->subMinutes(2),
         ]);
@@ -101,10 +101,9 @@ class FeedTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Feed')
                 ->where('tab', 'following')
-                ->has('posts.data', 2)
+                ->has('posts.data', 1)
                 ->where('posts.data.0.id', $followedPost->id)
                 ->where('posts.data.0.visibility', 'followers')
-                ->where('posts.data.1.id', $ownPost->id)
             );
     }
 

@@ -6,10 +6,15 @@ use App\Models\Like;
 use App\Models\Post;
 use App\Models\User;
 use App\Notifications\PostLiked;
+use App\Services\Feed\HotScore;
 use Illuminate\Support\Facades\DB;
 
 class LikeService
 {
+    public function __construct(
+        protected HotScore $hotScore,
+    ) {}
+
     /**
      * @return array{active: bool, count: int}
      */
@@ -29,6 +34,10 @@ class LikeService
             return $inserted > 0;
         });
 
+        if ($created) {
+            $this->hotScore->refresh($post->id);
+        }
+
         if ($created && $post->user_id !== $user->id) {
             $post->author?->notify(new PostLiked($user, $post));
         }
@@ -44,7 +53,7 @@ class LikeService
      */
     public function unlike(User $user, Post $post): array
     {
-        DB::transaction(function () use ($user, $post): void {
+        $changed = DB::transaction(function () use ($user, $post): bool {
             $deleted = Like::query()
                 ->where('user_id', $user->id)
                 ->where('post_id', $post->id)
@@ -55,7 +64,13 @@ class LikeService
                     ->where('likes_count', '>', 0)
                     ->decrement('likes_count');
             }
+
+            return $deleted > 0;
         });
+
+        if ($changed) {
+            $this->hotScore->refresh($post->id);
+        }
 
         return [
             'active' => false,

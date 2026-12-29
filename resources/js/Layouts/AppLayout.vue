@@ -5,8 +5,10 @@ import Icon from '@/Components/Ui/Icon.vue';
 import Avatar from '@/Components/Ui/Avatar.vue';
 import BrandMark from '@/Components/Ui/BrandMark.vue';
 import Alert from '@/Components/Ui/Alert.vue';
+import UserListItem from '@/Components/User/UserListItem.vue';
 import { useRoute } from '@/Composables/useRoute';
 import { useNotificationPolling } from '@/Composables/useNotificationPolling';
+import { compactNumber } from '@/Composables/useFormatters';
 
 defineProps({
     title: { type: String, default: '' },
@@ -21,6 +23,11 @@ const user = computed(() => page.props.auth?.user ?? null);
 const unread = computed(() => page.props.unreadNotificationsCount ?? 0);
 const flash = computed(() => page.props.flash ?? {});
 const currentPath = computed(() => (page.url || '/').split('?')[0]);
+const trends = computed(() => page.props.trends ?? []);
+const suggestions = computed(() => page.props.suggestedUsers ?? []);
+
+const tagHref = (slug) =>
+    route.has('tags.show') ? route('tags.show', { slug }) : `/tags/${slug}`;
 
 const pathOf = (href) => {
     try {
@@ -274,15 +281,45 @@ const composerHref = computed(() => resolveHref('posts.create', undefined));
                 class="sticky top-0 hidden h-screen w-[320px] shrink-0 flex-col gap-4 overflow-y-auto px-4 py-5 xl:flex"
             >
                 <div class="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
-                    <h2 class="text-sm font-semibold text-zinc-900">Topik hangat</h2>
-                    <p class="mt-2 text-sm leading-relaxed text-zinc-500">
+                    <h2 class="flex items-center gap-2 text-sm font-semibold text-zinc-900">
+                        <Icon name="trending" :size="16" class="text-violet-600" />
+                        Topik hangat
+                    </h2>
+
+                    <div v-if="trends.length" class="mt-3 space-y-0.5">
+                        <Link
+                            v-for="trend in trends"
+                            :key="trend.slug"
+                            :href="tagHref(trend.slug)"
+                            class="-mx-2 flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition hover:bg-white"
+                        >
+                            <span class="truncate text-sm font-medium text-zinc-800">
+                                #{{ trend.name }}
+                            </span>
+                            <span class="shrink-0 text-xs text-zinc-500">
+                                {{ compactNumber(trend.posts_count ?? 0) }} postingan
+                            </span>
+                        </Link>
+                    </div>
+
+                    <p v-else class="mt-2 text-sm leading-relaxed text-zinc-500">
                         Tren akan muncul di sini setelah percakapan mulai ramai.
                     </p>
                 </div>
 
                 <div class="rounded-2xl border border-zinc-200 bg-zinc-50 p-4">
                     <h2 class="text-sm font-semibold text-zinc-900">Saran untuk diikuti</h2>
-                    <p class="mt-2 text-sm leading-relaxed text-zinc-500">
+
+                    <div v-if="suggestions.length" class="mt-2 -mx-4 divide-y divide-zinc-200">
+                        <UserListItem
+                            v-for="suggestion in suggestions"
+                            :key="suggestion.id"
+                            :user="suggestion"
+                            compact
+                        />
+                    </div>
+
+                    <p v-else class="mt-2 text-sm leading-relaxed text-zinc-500">
                         Belum ada rekomendasi akun. Ajak teman bergabung di Nulisco.
                     </p>
                 </div>

@@ -28,7 +28,7 @@ class PostController extends Controller
         abort_unless(Gate::allows('view', $post), 404);
 
         $viewer = $request->user();
-        $relations = ['author', 'media', 'quotedPost.author', 'quotedPost.media'];
+        $relations = ['author', 'media', 'quotedPost.author', 'quotedPost.media', 'tags'];
 
         $root = $post;
 
