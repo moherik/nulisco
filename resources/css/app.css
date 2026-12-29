@@ -10,3 +10,131 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+/* Rendered post & article content (server-side markdown / linkified HTML) */
+.post-content {
+    color: var(--color-zinc-800);
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+
+.post-content > *:first-child {
+    margin-top: 0;
+}
+
+.post-content > *:last-child {
+    margin-bottom: 0;
+}
+
+.post-content p {
+    margin-block: 0.75rem;
+}
+
+.post-content a {
+    color: var(--color-violet-600);
+    text-decoration-line: underline;
+    text-underline-offset: 2px;
+}
+
+.post-content a:hover {
+    color: var(--color-violet-700);
+}
+
+.post-content h1,
+.post-content h2,
+.post-content h3,
+.post-content h4 {
+    margin-top: 1.5rem;
+    margin-bottom: 0.5rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--color-zinc-900);
+}
+
+.post-content h1 {
+    font-size: 1.5rem;
+}
+
+.post-content h2 {
+    font-size: 1.25rem;
+}
+
+.post-content h3 {
+    font-size: 1.125rem;
+}
+
+.post-content ul,
+.post-content ol {
+    margin-block: 0.75rem;
+    padding-left: 1.4rem;
+}
+
+.post-content ul {
+    list-style-type: disc;
+}
+
+.post-content ol {
+    list-style-type: decimal;
+}
+
+.post-content li {
+    margin-block: 0.25rem;
+}
+
+.post-content blockquote {
+    margin-block: 0.75rem;
+    border-left: 3px solid var(--color-zinc-300);
+    padding-left: 0.9rem;
+    color: var(--color-zinc-600);
+    font-style: italic;
+}
+
+.post-content code {
+    border-radius: 0.35rem;
+    background-color: var(--color-zinc-100);
+    padding: 0.1rem 0.35rem;
+    font-size: 0.85em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.post-content pre {
+    margin-block: 0.75rem;
+    overflow-x: auto;
+    border-radius: 0.75rem;
+    background-color: var(--color-zinc-900);
+    padding: 0.9rem 1rem;
+    color: var(--color-zinc-100);
+    font-size: 0.85em;
+}
+
+.post-content pre code {
+    background-color: transparent;
+    padding: 0;
+    color: inherit;
+}
+
+.post-content img {
+    margin-block: 0.75rem;
+    max-width: 100%;
+    border-radius: 0.75rem;
+}
+
+.post-content hr {
+    margin-block: 1.25rem;
+    border-color: var(--color-zinc-200);
+}
+
+.post-content table {
+    margin-block: 0.75rem;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875em;
+}
+
+.post-content th,
+.post-content td {
+    border: 1px solid var(--color-zinc-200);
+    padding: 0.4rem 0.6rem;
+    text-align: left;
+}

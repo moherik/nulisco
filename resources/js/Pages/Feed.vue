@@ -1,20 +1,24 @@
 <script setup>
 import { computed } from 'vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import { InfiniteScroll, Link, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Icon from '@/Components/Ui/Icon.vue';
+import Composer from '@/Components/Post/Composer.vue';
+import PostCard from '@/Components/Post/PostCard.vue';
 import { useRoute } from '@/Composables/useRoute';
 
 const props = defineProps({
     tab: { type: String, default: 'foryou' },
-    posts: { type: Array, default: () => [] },
+    posts: { type: Object, default: () => ({ data: [] }) },
 });
 
 const page = usePage();
 const route = useRoute();
 
 const user = computed(() => page.props.auth?.user ?? null);
-const hasPosts = computed(() => props.posts.length > 0);
+const items = computed(() => props.posts?.data ?? []);
+const hasPosts = computed(() => items.value.length > 0);
+const composerHref = computed(() => (route.has('posts.create') ? route('posts.create') : null));
 
 const tabs = computed(() => [
     {
@@ -51,11 +55,33 @@ const tabs = computed(() => [
             </div>
         </div>
 
-        <div v-if="hasPosts" class="divide-y divide-zinc-200">
-            <!-- Daftar post akan dirender di sini (Fase 1) -->
+        <div v-if="user" class="border-b border-zinc-200">
+            <Composer mode="inline" />
         </div>
 
-        <div v-else class="flex flex-col items-center justify-center px-6 py-20 text-center">
+        <InfiniteScroll
+            v-if="hasPosts"
+            data="posts"
+            :buffer="400"
+            class="divide-y divide-zinc-200"
+        >
+            <template #default>
+                <PostCard v-for="post in items" :key="post.id" :post="post" />
+            </template>
+
+            <template #next="{ loading }">
+                <div v-if="loading" class="flex justify-center py-6 text-zinc-400">
+                    <span
+                        class="h-5 w-5 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-700"
+                    />
+                </div>
+            </template>
+        </InfiniteScroll>
+
+        <div
+            v-if="!hasPosts"
+            class="flex flex-col items-center justify-center px-6 py-20 text-center"
+        >
             <div
                 class="grid h-16 w-16 place-items-center rounded-2xl bg-violet-50 text-violet-600"
             >
@@ -73,17 +99,16 @@ const tabs = computed(() => [
                 }}
             </p>
 
-            <div v-if="user" class="mt-6 flex items-center gap-3">
-                <button
-                    type="button"
-                    disabled
-                    class="inline-flex cursor-not-allowed items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white opacity-60"
+            <div v-if="user && composerHref" class="mt-6 flex items-center gap-3">
+                <Link
+                    :href="composerHref"
+                    class="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800"
                 >
-                    <Icon name="plus" :size="18" />
+                    <Icon name="pen" :size="18" />
                     Tulis postingan
-                </button>
+                </Link>
             </div>
-            <div v-else class="mt-6 flex items-center gap-3">
+            <div v-else-if="!user" class="mt-6 flex items-center gap-3">
                 <Link
                     :href="route('register')"
                     class="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800"

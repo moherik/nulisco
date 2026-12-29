@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Policies;
+
+use App\Enums\PostStatus;
+use App\Enums\PostVisibility;
+use App\Models\Post;
+use App\Models\User;
+
+class PostPolicy
+{
+    /**
+     * Anyone may browse the composer, but suspended users may not publish.
+     */
+    public function create(User $user): bool
+    {
+        return ! $user->isSuspended();
+    }
+
+    public function view(?User $user, Post $post): bool
+    {
+        if ($user?->isAdmin()) {
+            return true;
+        }
+
+        if ($post->status !== PostStatus::Published) {
+            return $user !== null && $post->user_id === $user->id;
+        }
+
+        if ($post->visibility === PostVisibility::Public) {
+            return true;
+        }
+
+        // Followers-only visibility is granted to the author until Fase 2 lands.
+        return $user !== null && $post->user_id === $user->id;
+    }
+
+    public function update(User $user, Post $post): bool
+    {
+        if ($user->isSuspended()) {
+            return false;
+        }
+
+        return $user->isAdmin() || $post->user_id === $user->id;
+    }
+
+    public function delete(User $user, Post $post): bool
+    {
+        if ($user->isSuspended()) {
+            return false;
+        }
+
+        return $user->isAdmin() || $post->user_id === $user->id;
+    }
+}

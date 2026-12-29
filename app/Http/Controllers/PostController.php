@@ -1,0 +1,180 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\Post\StorePostRequest;
+use App\Http\Requests\Post\UpdatePostRequest;
+use App\Http\Resources\PostResource;
+use App\Models\Post;
+use App\Services\Posts\PostService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class PostController extends Controller
+{
+    public function __construct(
+        protected PostService $posts,
+    ) {}
+
+    /**
+     * Display a post or an article with its reply thread.
+     */
+    public function show(Request $request, Post $post): Response
+    {
+        abort_unless(Gate::allows('view', $post), 404);
+
+        $post->loadMissing(['author', 'media']);
+
+        $root = $post;
+
+        if ($post->isReply()) {
+            $root = Post::query()
+                ->whereKey($post->root_id ?? $post->parent_id)
+                ->first();
+
+            abort_if($root === null || ! Gate::allows('view', $root), 404);
+
+            $root->loadMissing(['author', 'media']);
+        }
+
+        $replies = Post::query()
+            ->where('root_id', $root->id)
+            ->published()
+            ->visibleTo($request->user())
+            ->with(['author', 'media'])
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        return Inertia::render('PostShow', [
+            'post' => PostResource::make($root)->resolve($request),
+            'focus_id' => $post->id,
+            'replies' => $this->buildTree($replies, $root->id, $request),
+            'can_reply' => $request->user()?->can('create', Post::class) ?? false,
+        ]);
+    }
+
+    /**
+     * Display the standalone composer page.
+     */
+    public function create(Request $request): Response
+    {
+        abort_unless($request->user()?->can('create', Post::class) ?? false, 403);
+
+        return Inertia::render('PostComposer');
+    }
+
+    /**
+     * Store a newly created post, article, or reply.
+     */
+    public function store(StorePostRequest $request): RedirectResponse
+    {
+        $data = $request->validated();
+
+        $parent = null;
+
+        if (! empty($data['parent_id'])) {
+            $parent = Post::findOrFail($data['parent_id']);
+            abort_unless(Gate::allows('view', $parent), 404);
+        }
+
+        $post = $this->posts->create(
+            $request->user(),
+            $data,
+            array_values(array_filter((array) $request->file('media', []))),
+            $parent,
+        );
+
+        if ($post->isArticle()) {
+            return redirect()
+                ->route('posts.show', $post->slug ?? $post->id)
+                ->with('success', 'Artikel berhasil diterbitkan.');
+        }
+
+        return redirect()
+            ->back()
+            ->with('success', $parent ? 'Balasan terkirim.' : 'Postingan berhasil dibagikan.');
+    }
+
+    /**
+     * Show the form for editing the given post.
+     */
+    public function edit(Request $request, Post $post): Response
+    {
+        abort_unless($request->user()?->can('update', $post) ?? false, 403);
+
+        $post->loadMissing(['author', 'media']);
+
+        return Inertia::render('PostEdit', [
+            'post' => PostResource::make($post)->resolve($request),
+        ]);
+    }
+
+    /**
+     * Update the given post.
+     */
+    public function update(UpdatePostRequest $request, Post $post): RedirectResponse
+    {
+        $data = $request->validated();
+
+        $post = $this->posts->update(
+            $post,
+            $data,
+            array_values(array_filter((array) $request->file('media', []))),
+            array_values(array_map('intval', (array) ($data['remove_media'] ?? []))),
+        );
+
+        return redirect()
+            ->route('posts.show', $post->slug ?? $post->id)
+            ->with('success', 'Perubahan berhasil disimpan.');
+    }
+
+    /**
+     * Remove the given post.
+     */
+    public function destroy(Request $request, Post $post): RedirectResponse
+    {
+        abort_unless($request->user()?->can('delete', $post) ?? false, 403);
+
+        $rootId = $post->root_id ?? $post->parent_id;
+
+        $this->posts->delete($post);
+
+        if ($rootId !== null) {
+            return redirect()
+                ->route('posts.show', $rootId)
+                ->with('success', 'Balasan berhasil dihapus.');
+        }
+
+        return redirect()
+            ->route('feed')
+            ->with('success', 'Postingan berhasil dihapus.');
+    }
+
+    /**
+     * Assemble a flat reply collection into a nested tree.
+     *
+     * @param  Collection<int, Post>  $replies
+     * @return array<int, array<string, mixed>>
+     */
+    protected function buildTree(Collection $replies, int $rootId, Request $request): array
+    {
+        $grouped = $replies->groupBy('parent_id');
+
+        $build = function (int $parentId) use (&$build, $grouped, $request): array {
+            return $grouped->get($parentId, collect())
+                ->map(fn (Post $reply): array => [
+                    ...PostResource::make($reply)->resolve($request),
+                    'replies' => $build($reply->id),
+                ])
+                ->values()
+                ->all();
+        };
+
+        return $build($rootId);
+    }
+}

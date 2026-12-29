@@ -19,7 +19,7 @@ class SharedPropsTest extends TestCase
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Feed')
             ->where('tab', 'foryou')
-            ->where('posts', [])
+            ->where('posts.data', [])
             ->where('auth.user', null)
             ->where('unreadNotificationsCount', 0)
             ->where('config.posts.max_chars', config('nulisco.posts.max_chars'))
