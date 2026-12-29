@@ -17,6 +17,7 @@ export default defineConfig({
     ],
     resolve: {
         alias: {
+            '@': path.resolve('resources/js'),
             'ziggy-js': path.resolve('vendor/tightenco/ziggy'),
         },
     },

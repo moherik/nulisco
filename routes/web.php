@@ -1,10 +1,9 @@
 <?php
 
+use App\Http\Controllers\FeedController;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
-Route::get('/', function () {
-    return Inertia::render('Home', [
-        'message' => 'Hello Inertia + Vue!',
-    ]);
-})->name('home');
+Route::get('/', [FeedController::class, 'index'])->name('home');
+Route::get('/feed', [FeedController::class, 'index'])->name('feed');
+
+require __DIR__.'/auth.php';
