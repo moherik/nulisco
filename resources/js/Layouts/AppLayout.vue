@@ -6,6 +6,7 @@ import Avatar from '@/Components/Ui/Avatar.vue';
 import BrandMark from '@/Components/Ui/BrandMark.vue';
 import Alert from '@/Components/Ui/Alert.vue';
 import { useRoute } from '@/Composables/useRoute';
+import { useNotificationPolling } from '@/Composables/useNotificationPolling';
 
 defineProps({
     title: { type: String, default: '' },
@@ -13,6 +14,8 @@ defineProps({
 
 const page = usePage();
 const route = useRoute();
+
+useNotificationPolling();
 
 const user = computed(() => page.props.auth?.user ?? null);
 const unread = computed(() => page.props.unreadNotificationsCount ?? 0);

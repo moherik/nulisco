@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\PostResource;
 use App\Models\Post;
+use App\Support\ScrollPayload;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -18,35 +19,45 @@ class FeedController extends Controller
     {
         $tab = $request->query('tab') === 'following' ? 'following' : 'foryou';
 
+        $viewer = $request->user();
         $perPage = (int) config('nulisco.posts.feed_page_size', 20);
 
         $query = Post::query()
             ->published()
-            ->visibleTo($request->user())
+            ->visibleTo($viewer)
             ->topLevel()
             ->recent()
-            ->with(['author', 'media']);
+            ->with(['author', 'media', 'quotedPost.author', 'quotedPost.media'])
+            ->withViewerState($viewer);
 
-        // The following feed is wired up in Fase 2 once follows exist.
         if ($tab === 'following') {
-            $query->whereRaw('1 = 0');
+            $authorIds = [];
+
+            if ($viewer !== null) {
+                $authorIds = $viewer->following()->pluck('following_id')->all();
+                $authorIds[] = $viewer->id;
+            }
+
+            if ($authorIds === []) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereIn('user_id', $authorIds);
+            }
         }
 
         $paginator = $query->cursorPaginate($perPage)->withQueryString();
 
-        // Cursors must be built before the items are transformed into resource
-        // arrays: the resource formats dates as ISO-8601, which breaks the
-        // database-level comparison (dates are stored as "Y-m-d H:i:s").
-        $metadata = ScrollMetadata::fromPaginator($paginator);
-
-        $posts = $paginator->toArray();
-        $posts['data'] = PostResource::collection($paginator->items())->resolve($request);
+        $packed = ScrollPayload::pack(
+            $paginator,
+            fn (Post $post, Request $request): array => PostResource::make($post)->resolve($request),
+            $request,
+        );
 
         return Inertia::render('Feed', [
             'tab' => $tab,
             'posts' => Inertia::scroll(
-                fn (): array => $posts,
-                metadata: fn (): ScrollMetadata => $metadata,
+                fn (): array => $packed['payload'],
+                metadata: fn (): ScrollMetadata => $packed['metadata'],
             ),
         ]);
     }

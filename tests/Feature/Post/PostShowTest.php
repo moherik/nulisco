@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Post;
 
+use App\Models\Follow;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -82,14 +83,21 @@ class PostShowTest extends TestCase
             ->assertOk();
     }
 
-    public function test_followers_only_posts_are_hidden_from_other_users_for_now(): void
+    public function test_followers_only_posts_are_visible_to_followers(): void
     {
         $author = User::factory()->create();
         $post = Post::factory()->followersOnly()->create(['user_id' => $author->id]);
+        $follower = User::factory()->create();
         $stranger = User::factory()->create();
+
+        Follow::factory()->by($follower)->to($author)->create();
 
         $this->get(route('posts.show', $post->id))->assertNotFound();
         $this->actingAs($stranger)->get(route('posts.show', $post->id))->assertNotFound();
+
+        $this->actingAs($follower)
+            ->get(route('posts.show', $post->id))
+            ->assertOk();
 
         $this->actingAs($author)
             ->get(route('posts.show', $post->id))

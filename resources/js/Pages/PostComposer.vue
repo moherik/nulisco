@@ -6,11 +6,16 @@ import Icon from '@/Components/Ui/Icon.vue';
 import Composer from '@/Components/Post/Composer.vue';
 import { useRoute } from '@/Composables/useRoute';
 
+const props = defineProps({
+    quoted_post: { type: Object, default: null },
+});
+
 const page = usePage();
 const route = useRoute();
 
 const user = computed(() => page.props.auth?.user ?? null);
 const backHref = computed(() => (route.has('feed') ? route('feed') : route('home')));
+const title = computed(() => (props.quoted_post ? 'Kutip postingan' : 'Tulis'));
 </script>
 
 <template>
@@ -24,11 +29,11 @@ const backHref = computed(() => (route.has('feed') ? route('feed') : route('home
                 >
                     <Icon name="arrow-left" :size="20" />
                 </Link>
-                <h1 class="text-lg font-semibold tracking-tight">Tulis</h1>
+                <h1 class="text-lg font-semibold tracking-tight">{{ title }}</h1>
             </div>
         </template>
 
-        <Composer v-if="user" mode="page" autofocus />
+        <Composer v-if="user" mode="page" autofocus :quoted-post="quoted_post" />
 
         <div v-else class="px-6 py-16 text-center text-sm text-zinc-500">
             Silakan

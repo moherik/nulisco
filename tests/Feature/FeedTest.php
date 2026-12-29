@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Follow;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -75,7 +76,39 @@ class FeedTest extends TestCase
             );
     }
 
-    public function test_following_tab_is_empty_until_fase_2(): void
+    public function test_following_tab_shows_posts_from_followed_accounts_and_self(): void
+    {
+        $viewer = User::factory()->create();
+        $followed = User::factory()->create();
+        $stranger = User::factory()->create();
+
+        Follow::factory()->by($viewer)->to($followed)->create();
+
+        $ownPost = Post::factory()->create([
+            'user_id' => $viewer->id,
+            'created_at' => now()->subMinutes(2),
+        ]);
+        $followedPost = Post::factory()->followersOnly()->create([
+            'user_id' => $followed->id,
+            'created_at' => now()->subMinute(),
+        ]);
+        Post::factory()->create(['user_id' => $stranger->id]);
+
+        $this->actingAs($viewer)
+            ->withoutVite()
+            ->get('/?tab=following')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Feed')
+                ->where('tab', 'following')
+                ->has('posts.data', 2)
+                ->where('posts.data.0.id', $followedPost->id)
+                ->where('posts.data.0.visibility', 'followers')
+                ->where('posts.data.1.id', $ownPost->id)
+            );
+    }
+
+    public function test_following_tab_is_empty_for_guests_and_users_without_follows(): void
     {
         Post::factory()->create();
 

@@ -8,3 +8,4 @@ Route::get('/feed', [FeedController::class, 'index'])->name('feed');
 
 require __DIR__.'/auth.php';
 require __DIR__.'/posts.php';
+require __DIR__.'/social.php';

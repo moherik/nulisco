@@ -59,11 +59,13 @@ class StorePostRequest extends FormRequest
                 'integer',
                 Rule::exists('posts', 'id')->whereNull('deleted_at'),
             ],
-            'quoted_post_id' => [
-                'nullable',
-                'integer',
-                Rule::exists('posts', 'id')->whereNull('deleted_at'),
-            ],
+            'quoted_post_id' => $isReply
+                ? ['prohibited']
+                : [
+                    'nullable',
+                    'integer',
+                    Rule::exists('posts', 'id')->whereNull('deleted_at'),
+                ],
             'media' => $isReply ? ['prohibited'] : ['nullable', 'array', 'max:'.$maxMedia],
             'media.*' => [
                 'required',
@@ -92,6 +94,7 @@ class StorePostRequest extends FormRequest
             'visibility.in' => 'Visibilitas tidak valid.',
             'parent_id.exists' => 'Postingan yang dibalas tidak ditemukan.',
             'quoted_post_id.exists' => 'Postingan yang dikutip tidak ditemukan.',
+            'quoted_post_id.prohibited' => 'Balasan tidak dapat mengutip postingan.',
             'media.prohibited' => 'Balasan tidak dapat menyertakan media.',
             'media.array' => 'Media tidak valid.',
             'media.max' => 'Maksimal :max media per postingan.',

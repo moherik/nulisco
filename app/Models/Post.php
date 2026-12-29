@@ -134,6 +134,38 @@ class Post extends Model
     }
 
     /**
+     * @return HasMany<Like, $this>
+     */
+    public function likes(): HasMany
+    {
+        return $this->hasMany(Like::class);
+    }
+
+    /**
+     * @return HasMany<Bookmark, $this>
+     */
+    public function bookmarks(): HasMany
+    {
+        return $this->hasMany(Bookmark::class);
+    }
+
+    /**
+     * @return HasMany<Repost, $this>
+     */
+    public function reposts(): HasMany
+    {
+        return $this->hasMany(Repost::class);
+    }
+
+    /**
+     * @return HasMany<TimelineEntry, $this>
+     */
+    public function timelineEntries(): HasMany
+    {
+        return $this->hasMany(TimelineEntry::class);
+    }
+
+    /**
      * @return BelongsToMany<Tag, $this>
      */
     public function tags(): BelongsToMany
@@ -160,8 +192,8 @@ class Post extends Model
     /**
      * Limit the query to posts the given viewer is allowed to see.
      *
-     * Followers-only visibility is enforced once the follows table exists;
-     * for now only the author (and admins) can see those posts.
+     * Followers-only posts are visible to the author, admins, and the
+     * author's followers.
      *
      * @param  Builder<Post>  $query
      */
@@ -176,8 +208,48 @@ class Post extends Model
 
             if ($viewer) {
                 $query->orWhere('user_id', $viewer->id);
+
+                $query->orWhere(function (Builder $query) use ($viewer) {
+                    $query->where('visibility', PostVisibility::Followers->value)
+                        ->whereExists(function ($sub) use ($viewer) {
+                            $sub->selectRaw('1')
+                                ->from('follows')
+                                ->whereColumn('follows.following_id', 'posts.user_id')
+                                ->where('follows.follower_id', $viewer->id);
+                        });
+                });
             }
         });
+    }
+
+    /**
+     * Attach the viewer interaction state as extra select columns.
+     *
+     * @param  Builder<Post>  $query
+     */
+    public function scopeWithViewerState(Builder $query, ?User $viewer): void
+    {
+        $query->withExists([
+            'likes as viewer_liked' => fn (Builder $sub) => $viewer
+                ? $sub->where('user_id', $viewer->id)
+                : $sub->whereRaw('1 = 0'),
+            'bookmarks as viewer_bookmarked' => fn (Builder $sub) => $viewer
+                ? $sub->where('user_id', $viewer->id)
+                : $sub->whereRaw('1 = 0'),
+            'reposts as viewer_reposted' => fn (Builder $sub) => $viewer
+                ? $sub->where('user_id', $viewer->id)
+                : $sub->whereRaw('1 = 0'),
+        ]);
+
+        if ($viewer !== null) {
+            $query->addSelect([
+                'viewer_following_author' => Follow::query()
+                    ->selectRaw('1')
+                    ->whereColumn('follows.following_id', 'posts.user_id')
+                    ->where('follows.follower_id', $viewer->id)
+                    ->limit(1),
+            ]);
+        }
     }
 
     /**

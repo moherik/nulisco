@@ -27,25 +27,32 @@ class PostController extends Controller
     {
         abort_unless(Gate::allows('view', $post), 404);
 
-        $post->loadMissing(['author', 'media']);
+        $viewer = $request->user();
+        $relations = ['author', 'media', 'quotedPost.author', 'quotedPost.media'];
 
         $root = $post;
 
         if ($post->isReply()) {
             $root = Post::query()
-                ->whereKey($post->root_id ?? $post->parent_id)
-                ->first();
+                ->with($relations)
+                ->withViewerState($viewer)
+                ->find($post->root_id ?? $post->parent_id);
 
             abort_if($root === null || ! Gate::allows('view', $root), 404);
-
-            $root->loadMissing(['author', 'media']);
+        } else {
+            $root->loadMissing($relations);
+            $root = Post::query()
+                ->with($relations)
+                ->withViewerState($viewer)
+                ->find($root->id);
         }
 
         $replies = Post::query()
             ->where('root_id', $root->id)
             ->published()
-            ->visibleTo($request->user())
-            ->with(['author', 'media'])
+            ->visibleTo($viewer)
+            ->with($relations)
+            ->withViewerState($viewer)
             ->orderBy('created_at')
             ->orderBy('id')
             ->get();
@@ -65,7 +72,21 @@ class PostController extends Controller
     {
         abort_unless($request->user()?->can('create', Post::class) ?? false, 403);
 
-        return Inertia::render('PostComposer');
+        $quotedPost = null;
+
+        if ($quoteId = $request->integer('quote')) {
+            $quoted = Post::query()
+                ->with(['author', 'media'])
+                ->find($quoteId);
+
+            if ($quoted !== null && Gate::allows('view', $quoted)) {
+                $quotedPost = PostResource::make($quoted)->resolve($request);
+            }
+        }
+
+        return Inertia::render('PostComposer', [
+            'quoted_post' => $quotedPost,
+        ]);
     }
 
     /**
@@ -80,6 +101,12 @@ class PostController extends Controller
         if (! empty($data['parent_id'])) {
             $parent = Post::findOrFail($data['parent_id']);
             abort_unless(Gate::allows('view', $parent), 404);
+        }
+
+        if (! empty($data['quoted_post_id'])) {
+            $quoted = Post::find($data['quoted_post_id']);
+            abort_if($quoted === null, 404);
+            abort_unless(Gate::allows('view', $quoted), 404);
         }
 
         $post = $this->posts->create(

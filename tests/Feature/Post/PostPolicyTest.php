@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Post;
 
+use App\Models\Follow;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -47,14 +48,19 @@ class PostPolicyTest extends TestCase
         $this->assertTrue(Gate::forUser($admin)->allows('view', $post));
     }
 
-    public function test_followers_only_posts_are_limited_to_the_owner_for_now(): void
+    public function test_followers_only_posts_are_viewable_by_followers_only(): void
     {
         $author = User::factory()->create();
         $post = Post::factory()->followersOnly()->create(['user_id' => $author->id]);
+        $follower = User::factory()->create();
         $stranger = User::factory()->create();
         $admin = User::factory()->admin()->create();
 
+        Follow::factory()->by($follower)->to($author)->create();
+
+        $this->assertFalse(Gate::forUser(null)->allows('view', $post));
         $this->assertFalse(Gate::forUser($stranger)->allows('view', $post));
+        $this->assertTrue(Gate::forUser($follower)->allows('view', $post));
         $this->assertTrue(Gate::forUser($author)->allows('view', $post));
         $this->assertTrue(Gate::forUser($admin)->allows('view', $post));
     }

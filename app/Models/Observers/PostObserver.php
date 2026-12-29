@@ -2,10 +2,15 @@
 
 namespace App\Models\Observers;
 
+use App\Enums\TimelineEntryType;
+use App\Jobs\NotifyMentions;
 use App\Models\Post;
 use App\Models\PostMedia;
 use App\Models\Tag;
+use App\Models\TimelineEntry;
 use App\Models\User;
+use App\Notifications\PostQuoted;
+use App\Notifications\PostReplied;
 use App\Services\Posts\MediaService;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -15,8 +20,43 @@ class PostObserver
     {
         User::whereKey($post->user_id)->increment('posts_count');
 
+        $parent = null;
+
         if ($post->parent_id !== null) {
             Post::whereKey($post->parent_id)->increment('replies_count');
+            $parent = Post::find($post->parent_id);
+        }
+
+        if ($post->parent_id === null) {
+            TimelineEntry::query()->insertOrIgnore([
+                'actor_id' => $post->user_id,
+                'post_id' => $post->id,
+                'type' => TimelineEntryType::Post->value,
+                'created_at' => now(),
+            ]);
+        }
+
+        $excluded = [$post->user_id];
+        $author = User::find($post->user_id);
+
+        if ($parent !== null && $parent->user_id !== $post->user_id) {
+            $excluded[] = $parent->user_id;
+            $parent->author?->notify(new PostReplied($author, $post));
+        }
+
+        if ($post->quoted_post_id !== null) {
+            Post::whereKey($post->quoted_post_id)->increment('quotes_count');
+
+            $quoted = Post::find($post->quoted_post_id);
+
+            if ($quoted !== null && $quoted->user_id !== $post->user_id) {
+                $excluded[] = $quoted->user_id;
+                $quoted->author?->notify(new PostQuoted($author, $post));
+            }
+        }
+
+        if ($author !== null && str_contains($post->body, '@')) {
+            NotifyMentions::dispatch($post->id, array_values(array_unique($excluded)));
         }
     }
 
@@ -31,6 +71,14 @@ class PostObserver
                 ->where('replies_count', '>', 0)
                 ->decrement('replies_count');
         }
+
+        if ($post->quoted_post_id !== null) {
+            Post::whereKey($post->quoted_post_id)
+                ->where('quotes_count', '>', 0)
+                ->decrement('quotes_count');
+        }
+
+        TimelineEntry::query()->where('post_id', $post->id)->delete();
 
         $this->refreshTagCounts($post);
     }

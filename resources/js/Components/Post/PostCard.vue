@@ -5,8 +5,10 @@ import Avatar from '@/Components/Ui/Avatar.vue';
 import Icon from '@/Components/Ui/Icon.vue';
 import LinkifiedText from '@/Components/Post/LinkifiedText.vue';
 import MediaGallery from '@/Components/Post/MediaGallery.vue';
+import PostActions from '@/Components/Post/PostActions.vue';
+import QuotedPostCard from '@/Components/Post/QuotedPostCard.vue';
 import { useRoute } from '@/Composables/useRoute';
-import { compactNumber, timeAgo } from '@/Composables/useFormatters';
+import { timeAgo } from '@/Composables/useFormatters';
 
 const props = defineProps({
     post: { type: Object, required: true },
@@ -117,49 +119,15 @@ const destroy = () => {
 
             <MediaGallery :media="post.media" />
 
+            <QuotedPostCard v-if="post.quoted_post" :post="post.quoted_post" />
+
             <!-- Action bar -->
             <div class="mt-3 flex items-center gap-1 text-zinc-500">
-                <component
-                    :is="interactiveReply ? 'button' : Link"
-                    :type="interactiveReply ? 'button' : undefined"
-                    :href="interactiveReply ? undefined : postHref"
-                    class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium transition hover:bg-violet-50 hover:text-violet-600"
-                    :title="interactiveReply ? 'Balas' : 'Lihat percakapan'"
-                    @click="interactiveReply ? onReply() : undefined"
-                >
-                    <Icon name="message" :size="17" />
-                    <span>{{ compactNumber(post.counts?.replies ?? 0) }}</span>
-                </component>
-
-                <button
-                    type="button"
-                    disabled
-                    class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium opacity-60"
-                    title="Repost segera hadir"
-                >
-                    <Icon name="repeat" :size="17" />
-                    <span>{{ compactNumber(post.counts?.reposts ?? 0) }}</span>
-                </button>
-
-                <button
-                    type="button"
-                    disabled
-                    class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium opacity-60"
-                    title="Suka segera hadir"
-                >
-                    <Icon name="heart" :size="17" />
-                    <span>{{ compactNumber(post.counts?.likes ?? 0) }}</span>
-                </button>
-
-                <button
-                    type="button"
-                    disabled
-                    class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium opacity-60"
-                    title="Simpan segera hadir"
-                >
-                    <Icon name="bookmark" :size="17" />
-                    <span v-if="post.counts?.bookmarks">{{ compactNumber(post.counts.bookmarks) }}</span>
-                </button>
+                <PostActions
+                    :post="post"
+                    :interactive-reply="interactiveReply"
+                    @reply="onReply"
+                />
 
                 <span class="flex-1" />
 

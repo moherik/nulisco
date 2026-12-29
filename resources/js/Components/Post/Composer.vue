@@ -6,6 +6,7 @@ import 'md-editor-v3/lib/style.css';
 import Avatar from '@/Components/Ui/Avatar.vue';
 import Icon from '@/Components/Ui/Icon.vue';
 import TextInput from '@/Components/Ui/TextInput.vue';
+import QuotedPostCard from '@/Components/Post/QuotedPostCard.vue';
 import { useRoute } from '@/Composables/useRoute';
 
 const props = defineProps({
@@ -13,6 +14,7 @@ const props = defineProps({
     mode: { type: String, default: 'inline' },
     autofocus: { type: Boolean, default: false },
     placeholder: { type: String, default: '' },
+    quotedPost: { type: Object, default: null },
 });
 
 const emit = defineEmits(['submitted', 'cancel']);
@@ -36,8 +38,12 @@ const form = useForm({
     title: '',
     body: '',
     parent_id: props.parentId ?? null,
+    visibility: 'public',
+    quoted_post_id: props.quotedPost?.id ?? null,
     media: [],
 });
+
+const quoted = ref(props.quotedPost ?? null);
 
 watch(
     () => props.parentId,
@@ -45,6 +51,19 @@ watch(
         form.parent_id = id ?? null;
     },
 );
+
+watch(
+    () => props.quotedPost,
+    (post) => {
+        quoted.value = post ?? null;
+        form.quoted_post_id = post?.id ?? null;
+    },
+);
+
+const removeQuote = () => {
+    quoted.value = null;
+    form.quoted_post_id = null;
+};
 
 const bodyLength = computed(() => (form.body ?? '').length);
 const remaining = computed(() => maxChars.value - bodyLength.value);
@@ -190,6 +209,9 @@ const submit = () => {
             form.body = '';
             form.title = '';
             form.media = [];
+            form.visibility = 'public';
+            form.quoted_post_id = null;
+            quoted.value = null;
             form.clearErrors();
             emit('submitted');
         },
@@ -308,6 +330,13 @@ const submit = () => {
                     />
 
                     <p v-if="mediaError" class="mt-2 text-sm text-red-600">{{ mediaError }}</p>
+
+                    <QuotedPostCard
+                        v-if="quoted"
+                        :post="quoted"
+                        removable
+                        @remove="removeQuote"
+                    />
                 </div>
 
                 <div
@@ -324,6 +353,16 @@ const submit = () => {
                         >
                             <Icon name="image" :size="20" />
                         </button>
+
+                        <select
+                            v-if="!isReply"
+                            v-model="form.visibility"
+                            class="rounded-full border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-medium text-zinc-600 outline-none transition focus:border-violet-400"
+                            title="Siapa yang dapat melihat"
+                        >
+                            <option value="public">Publik</option>
+                            <option value="followers">Pengikut</option>
+                        </select>
 
                         <span
                             v-if="!isArticle"

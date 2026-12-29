@@ -52,6 +52,7 @@ class PostResource extends JsonResource
                 : [],
             'parent_id' => $post->parent_id,
             'root_id' => $post->root_id,
+            'quoted_post' => $this->quotedPostData($post),
             'counts' => [
                 'likes' => $post->likes_count,
                 'replies' => $post->replies_count,
@@ -62,10 +63,52 @@ class PostResource extends JsonResource
             'viewer' => [
                 'can_edit' => $viewer !== null && $viewer->can('update', $post),
                 'can_delete' => $viewer !== null && $viewer->can('delete', $post),
-                'liked' => false,
-                'bookmarked' => false,
-                'reposted' => false,
+                'liked' => (bool) ($post->viewer_liked ?? false),
+                'bookmarked' => (bool) ($post->viewer_bookmarked ?? false),
+                'reposted' => (bool) ($post->viewer_reposted ?? false),
+                'following_author' => (bool) ($post->viewer_following_author ?? false),
             ],
+        ];
+    }
+
+    /**
+     * Build the shallow representation of the quoted post.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function quotedPostData(Post $post): ?array
+    {
+        if (! $post->relationLoaded('quotedPost') || $post->quotedPost === null) {
+            return null;
+        }
+
+        $quoted = $post->quotedPost;
+        $author = $quoted->author;
+
+        return [
+            'id' => $quoted->id,
+            'type' => $quoted->type->value,
+            'title' => $quoted->title,
+            'slug' => $quoted->slug,
+            'url' => route('posts.show', ['post' => $quoted->slug ?? $quoted->id], false),
+            'body' => $quoted->body,
+            'rendered_html' => $quoted->rendered_html,
+            'created_at' => $quoted->created_at?->toIso8601String(),
+            'author' => $author ? [
+                'id' => $author->id,
+                'name' => $author->name,
+                'username' => $author->username,
+                'avatar_url' => $author->avatar_url,
+            ] : null,
+            'media' => $quoted->relationLoaded('media')
+                ? $quoted->media->map(fn (PostMedia $media): array => [
+                    'id' => $media->id,
+                    'url' => $media->url,
+                    'thumb_url' => $media->thumb_url,
+                    'width' => $media->width,
+                    'height' => $media->height,
+                ])->values()->all()
+                : [],
         ];
     }
 }

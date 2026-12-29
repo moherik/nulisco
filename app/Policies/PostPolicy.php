@@ -31,8 +31,16 @@ class PostPolicy
             return true;
         }
 
-        // Followers-only visibility is granted to the author until Fase 2 lands.
-        return $user !== null && $post->user_id === $user->id;
+        if ($user === null) {
+            return false;
+        }
+
+        if ($post->user_id === $user->id) {
+            return true;
+        }
+
+        return $post->visibility === PostVisibility::Followers
+            && $user->follows($post->user_id);
     }
 
     public function update(User $user, Post $post): bool

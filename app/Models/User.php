@@ -98,6 +98,64 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Post::class);
     }
 
+    /**
+     * @return HasMany<Follow, $this>
+     */
+    public function followers(): HasMany
+    {
+        return $this->hasMany(Follow::class, 'following_id');
+    }
+
+    /**
+     * @return HasMany<Follow, $this>
+     */
+    public function following(): HasMany
+    {
+        return $this->hasMany(Follow::class, 'follower_id');
+    }
+
+    /**
+     * @return HasMany<Like, $this>
+     */
+    public function likes(): HasMany
+    {
+        return $this->hasMany(Like::class);
+    }
+
+    /**
+     * @return HasMany<Bookmark, $this>
+     */
+    public function bookmarks(): HasMany
+    {
+        return $this->hasMany(Bookmark::class);
+    }
+
+    /**
+     * @return HasMany<TimelineEntry, $this>
+     */
+    public function timelineEntries(): HasMany
+    {
+        return $this->hasMany(TimelineEntry::class, 'actor_id');
+    }
+
+    /**
+     * Determine whether this user follows the given user.
+     */
+    public function follows(User|int $user): bool
+    {
+        $id = $user instanceof User ? $user->id : $user;
+
+        return Follow::query()
+            ->where('follower_id', $this->id)
+            ->where('following_id', $id)
+            ->exists();
+    }
+
+    public function isFollowedBy(User $user): bool
+    {
+        return $user->follows($this);
+    }
+
     public function isAdmin(): bool
     {
         return (bool) $this->is_admin;
