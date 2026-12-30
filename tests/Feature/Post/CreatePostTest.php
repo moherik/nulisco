@@ -423,6 +423,7 @@ class CreatePostTest extends TestCase
 
         $this->assertSame($root->id, $nested->root_id);
         $this->assertSame(1, $reply->fresh()->replies_count);
+        $this->assertSame(2, $root->fresh()->replies_count);
     }
 
     public function test_reply_to_missing_parent_is_rejected(): void

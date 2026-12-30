@@ -70,6 +70,38 @@ class DeletePostTest extends TestCase
         $this->assertSame(0, $root->fresh()->replies_count);
     }
 
+    public function test_deleting_a_nested_reply_decrements_every_ancestor_counter(): void
+    {
+        $root = Post::factory()->create();
+        $reply = Post::factory()->reply($root)->create();
+        $nested = Post::factory()->reply($reply)->create();
+
+        $this->assertSame(2, $root->fresh()->replies_count);
+        $this->assertSame(1, $reply->fresh()->replies_count);
+
+        $this->actingAs($nested->author)
+            ->delete(route('posts.destroy', $nested->id))
+            ->assertRedirect(route('posts.show', $root->id));
+
+        $this->assertSame(1, $root->fresh()->replies_count);
+        $this->assertSame(0, $reply->fresh()->replies_count);
+    }
+
+    public function test_deleting_a_reply_removes_its_subtree_from_ancestor_counters(): void
+    {
+        $root = Post::factory()->create();
+        $reply = Post::factory()->reply($root)->create();
+        Post::factory()->reply($reply)->count(2)->create();
+
+        $this->assertSame(3, $root->fresh()->replies_count);
+
+        $this->actingAs($reply->author)
+            ->delete(route('posts.destroy', $reply->id))
+            ->assertRedirect(route('posts.show', $root->id));
+
+        $this->assertSame(0, $root->fresh()->replies_count);
+    }
+
     public function test_admin_can_delete_other_users_posts(): void
     {
         $post = Post::factory()->create();

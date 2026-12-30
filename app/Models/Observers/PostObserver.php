@@ -24,9 +24,12 @@ class PostObserver
         $parent = null;
 
         if ($post->parent_id !== null) {
-            Post::whereKey($post->parent_id)->increment('replies_count');
             $parent = Post::find($post->parent_id);
-            app(HotScore::class)->refresh($post->parent_id);
+
+            $this->eachAncestor($post->parent_id, function (Post $ancestor): void {
+                Post::whereKey($ancestor->id)->increment('replies_count');
+                app(HotScore::class)->refresh($ancestor->id);
+            });
         }
 
         if ($post->parent_id === null) {
@@ -70,11 +73,15 @@ class PostObserver
             ->decrement('posts_count');
 
         if ($post->parent_id !== null) {
-            Post::whereKey($post->parent_id)
-                ->where('replies_count', '>', 0)
-                ->decrement('replies_count');
+            $amount = 1 + $this->activeDescendantCount($post);
 
-            app(HotScore::class)->refresh($post->parent_id);
+            $this->eachAncestor($post->parent_id, function (Post $ancestor) use ($amount): void {
+                Post::whereKey($ancestor->id)->update([
+                    'replies_count' => max(0, (int) $ancestor->replies_count - $amount),
+                ]);
+
+                app(HotScore::class)->refresh($ancestor->id);
+            });
         }
 
         if ($post->quoted_post_id !== null) {
@@ -101,6 +108,47 @@ class PostObserver
 
         $media->deleteCoverFiles($post->cover_path, $post->cover_thumb_path);
         $media->deleteInlineImages($post->body);
+    }
+
+    /**
+     * Visit the given post and its ancestors until the root or a deleted post.
+     *
+     * @param  callable(Post): void  $callback
+     */
+    protected function eachAncestor(int $ancestorId, callable $callback): void
+    {
+        $visited = [];
+
+        while ($ancestorId !== null && ! in_array($ancestorId, $visited, true)) {
+            $visited[] = $ancestorId;
+
+            $ancestor = Post::find($ancestorId);
+
+            if ($ancestor === null) {
+                return;
+            }
+
+            $callback($ancestor);
+            $ancestorId = $ancestor->parent_id;
+        }
+    }
+
+    /**
+     * Count active replies below the given post at every nesting level.
+     */
+    protected function activeDescendantCount(Post $post): int
+    {
+        $count = 0;
+        $frontier = [$post->id];
+
+        while ($frontier !== []) {
+            $children = Post::whereIn('parent_id', $frontier)->pluck('id')->all();
+
+            $count += count($children);
+            $frontier = $children;
+        }
+
+        return $count;
     }
 
     protected function refreshTagCounts(Post $post): void
