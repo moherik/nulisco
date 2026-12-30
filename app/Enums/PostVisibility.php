@@ -2,7 +2,9 @@
 
 namespace App\Enums;
 
-enum PostVisibility: string
+use Filament\Support\Contracts\HasLabel;
+
+enum PostVisibility: string implements HasLabel
 {
     case Public = 'public';
     case Followers = 'followers';
@@ -10,5 +12,10 @@ enum PostVisibility: string
     public function label(): string
     {
         return $this === self::Followers ? 'Pengikut saja' : 'Publik';
+    }
+
+    public function getLabel(): string
+    {
+        return $this->label();
     }
 }

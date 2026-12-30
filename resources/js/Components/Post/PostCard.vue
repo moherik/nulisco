@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import Avatar from '@/Components/Ui/Avatar.vue';
 import Icon from '@/Components/Ui/Icon.vue';
@@ -7,6 +7,7 @@ import LinkifiedText from '@/Components/Post/LinkifiedText.vue';
 import MediaGallery from '@/Components/Post/MediaGallery.vue';
 import PostActions from '@/Components/Post/PostActions.vue';
 import QuotedPostCard from '@/Components/Post/QuotedPostCard.vue';
+import ReportDialog from '@/Components/Report/ReportDialog.vue';
 import { useRoute } from '@/Composables/useRoute';
 import { timeAgo } from '@/Composables/useFormatters';
 
@@ -74,6 +75,44 @@ const destroy = () => {
         preserveScroll: true,
     });
 };
+
+/* -------------------------------------------------- Report menu */
+
+const moreMenuOpen = ref(false);
+const reportOpen = ref(false);
+const moreRoot = ref(null);
+
+const canReport = computed(() => Boolean(props.post?.id) && !canEdit.value);
+
+const reportTarget = computed(() => ({
+    type: 'post',
+    id: props.post.id,
+    label:
+        props.post.title ||
+        props.post.excerpt ||
+        `Postingan @${props.post.author?.username ?? ''}`,
+}));
+
+const openReport = () => {
+    moreMenuOpen.value = false;
+
+    if (!viewer.value) {
+        router.visit(route('login'));
+
+        return;
+    }
+
+    reportOpen.value = true;
+};
+
+const closeMore = (event) => {
+    if (moreRoot.value && !moreRoot.value.contains(event.target)) {
+        moreMenuOpen.value = false;
+    }
+};
+
+onMounted(() => document.addEventListener('click', closeMore));
+onBeforeUnmount(() => document.removeEventListener('click', closeMore));
 </script>
 
 <template>
@@ -189,6 +228,32 @@ const destroy = () => {
                 >
                     <Icon name="trash" :size="16" />
                 </button>
+
+                <div v-if="canReport" ref="moreRoot" class="relative inline-flex">
+                    <button
+                        type="button"
+                        class="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+                        title="Lainnya"
+                        :aria-expanded="moreMenuOpen"
+                        @click.stop="moreMenuOpen = !moreMenuOpen"
+                    >
+                        <Icon name="more" :size="16" />
+                    </button>
+
+                    <div
+                        v-if="moreMenuOpen"
+                        class="absolute bottom-full right-0 z-30 mb-1 w-44 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-lg"
+                    >
+                        <button
+                            type="button"
+                            class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-zinc-700 transition hover:bg-zinc-50"
+                            @click="openReport"
+                        >
+                            <Icon name="flag" :size="15" />
+                            Laporkan postingan
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <div v-if="post.tags?.length" class="mt-2 flex flex-wrap gap-1.5">
@@ -202,5 +267,7 @@ const destroy = () => {
                 </Link>
             </div>
         </div>
+
+        <ReportDialog :open="reportOpen" :target="reportTarget" @close="reportOpen = false" />
     </article>
 </template>

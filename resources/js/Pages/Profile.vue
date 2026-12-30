@@ -1,11 +1,12 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
-import { InfiniteScroll, Link, usePage } from '@inertiajs/vue3';
+import { InfiniteScroll, Link, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Avatar from '@/Components/Ui/Avatar.vue';
 import Icon from '@/Components/Ui/Icon.vue';
 import TabBar from '@/Components/Ui/TabBar.vue';
 import PostCard from '@/Components/Post/PostCard.vue';
+import ReportDialog from '@/Components/Report/ReportDialog.vue';
 import FollowButton from '@/Components/User/FollowButton.vue';
 import { useRoute } from '@/Composables/useRoute';
 import { compactNumber } from '@/Composables/useFormatters';
@@ -22,7 +23,21 @@ const route = useRoute();
 const viewer = computed(() => page.props.auth?.user ?? null);
 const items = computed(() => props.posts?.data ?? []);
 const hasPosts = computed(() => items.value.length > 0);
-const backHref = computed(() => (route.has('feed') ? route('feed') : route('home')));
+const feedHref = computed(() =>
+    route.has('feed') ? route('feed') : route.has('home') ? route('home') : null,
+);
+
+const goBack = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+        window.history.back();
+
+        return;
+    }
+
+    if (feedHref.value) {
+        router.visit(feedHref.value);
+    }
+};
 
 const followersCount = ref(Number(props.profile.followers_count ?? 0));
 
@@ -37,6 +52,13 @@ watch(
 const onFollowUpdated = (result) => {
     followersCount.value = Number(result.followers_count ?? followersCount.value);
 };
+
+const reportOpen = ref(false);
+const reportTarget = computed(() => ({
+    type: 'user',
+    id: props.profile.id,
+    label: `${props.profile.name} (@${props.profile.username})`,
+}));
 
 const tabs = computed(() => {
     const definitions = [
@@ -101,15 +123,17 @@ const emptyState = computed(() => {
 <template>
     <AppLayout :title="profile.name">
         <template #header>
-            <div class="flex items-center gap-2">
-                <Link
-                    :href="backHref"
-                    class="-ml-2 rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+            <div class="flex min-w-0 items-center gap-2">
+                <button
+                    v-if="feedHref"
+                    type="button"
+                    class="-ml-2 shrink-0 rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
                     title="Kembali"
+                    @click="goBack"
                 >
                     <Icon name="arrow-left" :size="20" />
-                </Link>
-                <h1 class="truncate text-lg font-semibold tracking-tight">{{ profile.name }}</h1>
+                </button>
+                <h1 class="truncate text-lg font-semibold tracking-tight">Profil</h1>
             </div>
         </template>
 
@@ -174,9 +198,19 @@ const emptyState = computed(() => {
                 class="mt-4 flex items-center gap-2"
             >
                 <FollowButton :profile="profile" @updated="onFollowUpdated" />
+
+                <button
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-zinc-600 shadow-sm transition hover:bg-zinc-50 hover:text-zinc-900"
+                    title="Laporkan akun"
+                    @click="reportOpen = true"
+                >
+                    <Icon name="flag" :size="17" />
+                    Laporkan
+                </button>
             </div>
 
-            <div v-else-if="profile.is_self" class="mt-4 flex items-center gap-2">
+            <div v-else-if="profile.is_self" class="mt-4 flex flex-wrap items-center gap-2">
                 <Link
                     :href="route('posts.create')"
                     class="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800"
@@ -184,10 +218,19 @@ const emptyState = computed(() => {
                     <Icon name="pen" :size="17" />
                     Tulis artikel
                 </Link>
+
+                <Link
+                    v-if="route.has('settings.profile.edit')"
+                    :href="route('settings.profile.edit')"
+                    class="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 shadow-sm transition hover:bg-zinc-50"
+                >
+                    <Icon name="settings" :size="17" />
+                    Edit profil
+                </Link>
             </div>
         </div>
 
-        <TabBar :tabs="tabs" :active="tab" />
+        <TabBar :tabs="tabs" :active="tab" replace />
 
         <InfiniteScroll
             v-if="hasPosts"
@@ -223,5 +266,7 @@ const emptyState = computed(() => {
                 {{ emptyState.body }}
             </p>
         </div>
+
+        <ReportDialog :open="reportOpen" :target="reportTarget" @close="reportOpen = false" />
     </AppLayout>
 </template>

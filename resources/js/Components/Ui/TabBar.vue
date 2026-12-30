@@ -5,6 +5,7 @@ defineProps({
     tabs: { type: Array, required: true },
     active: { type: String, default: '' },
     preserveScroll: { type: Boolean, default: true },
+    replace: { type: Boolean, default: false },
 });
 </script>
 
@@ -15,6 +16,7 @@ defineProps({
             :key="item.key"
             :href="item.href"
             :preserve-scroll="preserveScroll"
+            :replace="replace"
             class="relative flex-1 px-4 py-3 text-center text-sm font-semibold transition"
             :class="active === item.key ? 'text-zinc-900' : 'text-zinc-500 hover:text-zinc-800'"
         >

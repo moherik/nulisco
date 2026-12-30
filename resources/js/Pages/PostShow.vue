@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Icon from '@/Components/Ui/Icon.vue';
 import PostCard from '@/Components/Post/PostCard.vue';
@@ -25,9 +25,21 @@ const replyTarget = computed(() => selectedTarget.value ?? props.post);
 
 const pageTitle = computed(() => props.post.title || 'Percakapan');
 
-const backHref = computed(() =>
+const feedHref = computed(() =>
     route.has('feed') ? route('feed') : route.has('home') ? route('home') : null,
 );
+
+const goBack = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+        window.history.back();
+
+        return;
+    }
+
+    if (feedHref.value) {
+        router.visit(feedHref.value);
+    }
+};
 
 const replyPlaceholder = computed(() =>
     selectedTarget.value?.author?.username
@@ -44,14 +56,15 @@ const selectTarget = (post) => {
     <AppLayout :title="pageTitle">
         <template #header>
             <div class="flex min-w-0 items-center gap-2">
-                <Link
-                    v-if="backHref"
-                    :href="backHref"
+                <button
+                    v-if="feedHref"
+                    type="button"
                     class="-ml-2 shrink-0 rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
                     title="Kembali"
+                    @click="goBack"
                 >
                     <Icon name="arrow-left" :size="20" />
-                </Link>
+                </button>
                 <h1 class="truncate text-lg font-semibold tracking-tight">Postingan</h1>
             </div>
         </template>

@@ -6,6 +6,7 @@ use App\Enums\PostStatus;
 use App\Enums\PostVisibility;
 use App\Services\Posts\ContentParser;
 use Database\Factories\PostFactory;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -364,7 +365,7 @@ class Post extends Model
         return $this->trashed() || $this->status !== PostStatus::Published;
     }
 
-    protected function storage(): \Illuminate\Contracts\Filesystem\Filesystem
+    protected function storage(): Filesystem
     {
         return Storage::disk((string) config('nulisco.posts.media_disk', 'public'));
     }

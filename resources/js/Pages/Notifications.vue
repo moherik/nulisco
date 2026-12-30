@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { InfiniteScroll, Link, router } from '@inertiajs/vue3';
+import { InfiniteScroll, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Icon from '@/Components/Ui/Icon.vue';
 import NotificationItem from '@/Components/Notification/NotificationItem.vue';
@@ -26,7 +26,6 @@ const items = computed(() =>
 
 const hasItems = computed(() => items.value.length > 0);
 const unreadCount = computed(() => items.value.filter((item) => !item.is_read).length);
-const feedHref = computed(() => (route.has('feed') ? route('feed') : route('home')));
 
 const open = async (notification) => {
     if (!notification.is_read) {
@@ -69,13 +68,6 @@ const markAllRead = async () => {
         <template #header>
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
-                    <Link
-                        :href="feedHref"
-                        class="-ml-2 rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
-                        title="Kembali"
-                    >
-                        <Icon name="arrow-left" :size="20" />
-                    </Link>
                     <h1 class="text-lg font-semibold tracking-tight">Notifikasi</h1>
                 </div>
 

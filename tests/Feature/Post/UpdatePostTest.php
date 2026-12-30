@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Post;
 
+use App\Models\Category;
 use App\Models\Post;
 use App\Models\PostMedia;
 use App\Models\User;
+use App\Services\Posts\ContentParser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -153,7 +155,7 @@ class UpdatePostTest extends TestCase
     {
         $author = User::factory()->create();
         $post = Post::factory()->create(['user_id' => $author->id]);
-        $category = \App\Models\Category::factory()->create(['name' => 'Bisnis', 'slug' => 'bisnis']);
+        $category = Category::factory()->create(['name' => 'Bisnis', 'slug' => 'bisnis']);
 
         $this->actingAs($author)
             ->patch(route('posts.update', $post->id), [
@@ -224,7 +226,7 @@ class UpdatePostTest extends TestCase
         $post = Post::factory()->create([
             'user_id' => $author->id,
             'body' => $body,
-            'rendered_html' => app(\App\Services\Posts\ContentParser::class)->render($body),
+            'rendered_html' => app(ContentParser::class)->render($body),
         ]);
 
         $this->actingAs($author)->patch(route('posts.update', $post->id), [

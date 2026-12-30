@@ -1,12 +1,15 @@
 <script setup>
 import { computed } from 'vue';
 import {
+    AlertTriangle,
     ArrowLeft,
+    Ban,
     Bell,
     Bookmark,
     Check,
     ChevronRight,
     Ellipsis,
+    Flag,
     Globe,
     Hash,
     Heart,
@@ -71,6 +74,9 @@ const icons = {
     hash: Hash,
     trending: TrendingUp,
     'chevron-right': ChevronRight,
+    flag: Flag,
+    'alert-triangle': AlertTriangle,
+    ban: Ban,
 };
 
 const icon = computed(() => icons[props.name] ?? null);

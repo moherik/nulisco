@@ -36,5 +36,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('social-action', function (Request $request): Limit {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
+
+        RateLimiter::for('report', function (Request $request): Limit {
+            $perMinute = (int) config('nulisco.reports.rate_limit_per_minute', 10);
+
+            return Limit::perMinute($perMinute)->by($request->user()?->id ?: $request->ip());
+        });
     }
 }

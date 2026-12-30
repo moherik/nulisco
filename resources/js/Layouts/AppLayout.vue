@@ -76,6 +76,7 @@ const navItems = computed(() => {
 
 const mobileNav = computed(() => navItems.value.slice(0, 4));
 const composerHref = computed(() => resolveHref('posts.create', undefined));
+const settingsHref = computed(() => resolveHref('settings.profile.edit', undefined));
 </script>
 
 <template>
@@ -173,6 +174,20 @@ const composerHref = computed(() => resolveHref('posts.create', undefined));
                             </Link>
                         </div>
 
+                        <Link
+                            v-if="settingsHref"
+                            :href="settingsHref"
+                            class="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition"
+                            :class="
+                                currentPath === pathOf(settingsHref)
+                                    ? 'bg-zinc-200/70 text-zinc-900'
+                                    : 'text-zinc-600 hover:bg-zinc-200/70'
+                            "
+                        >
+                            <Icon name="settings" :size="18" />
+                            Pengaturan
+                        </Link>
+
                         <a
                             v-if="user.is_admin"
                             href="/admin"
@@ -211,6 +226,14 @@ const composerHref = computed(() => resolveHref('posts.create', undefined));
                     </Link>
 
                     <div v-if="user" class="flex items-center gap-1">
+                        <Link
+                            v-if="settingsHref"
+                            :href="settingsHref"
+                            class="rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+                            title="Pengaturan"
+                        >
+                            <Icon name="settings" :size="20" />
+                        </Link>
                         <Link
                             :href="route('logout')"
                             method="post"

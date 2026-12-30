@@ -21,13 +21,6 @@ const feedHref = computed(() => (route.has('feed') ? route('feed') : route('home
     <AppLayout title="Tersimpan">
         <template #header>
             <div class="flex items-center gap-2">
-                <Link
-                    :href="feedHref"
-                    class="-ml-2 rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
-                    title="Kembali"
-                >
-                    <Icon name="arrow-left" :size="20" />
-                </Link>
                 <h1 class="text-lg font-semibold tracking-tight">Tersimpan</h1>
             </div>
         </template>

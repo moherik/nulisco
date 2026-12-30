@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { InfiniteScroll, Link } from '@inertiajs/vue3';
+import { InfiniteScroll, router } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Icon from '@/Components/Ui/Icon.vue';
 import PostCard from '@/Components/Post/PostCard.vue';
@@ -16,20 +16,36 @@ const route = useRoute();
 
 const items = computed(() => props.posts?.data ?? []);
 const hasPosts = computed(() => items.value.length > 0);
-const backHref = computed(() => (route.has('feed') ? route('feed') : route('home')));
+const feedHref = computed(() =>
+    route.has('feed') ? route('feed') : route.has('home') ? route('home') : null,
+);
+
+const goBack = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+        window.history.back();
+
+        return;
+    }
+
+    if (feedHref.value) {
+        router.visit(feedHref.value);
+    }
+};
 </script>
 
 <template>
     <AppLayout :title="`#${tag.name}`">
         <template #header>
             <div class="flex items-center gap-2">
-                <Link
-                    :href="backHref"
-                    class="-ml-2 rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+                <button
+                    v-if="feedHref"
+                    type="button"
+                    class="-ml-2 shrink-0 rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
                     title="Kembali"
+                    @click="goBack"
                 >
                     <Icon name="arrow-left" :size="20" />
-                </Link>
+                </button>
                 <div class="min-w-0">
                     <h1 class="truncate text-lg font-semibold tracking-tight">#{{ tag.name }}</h1>
                     <p class="text-xs text-zinc-500">

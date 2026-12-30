@@ -46,7 +46,7 @@ class LoginRequest extends FormRequest
 
         if ($user && $user->isSuspended()) {
             throw ValidationException::withMessages([
-                'email' => 'Akun Anda telah ditangguhkan. Hubungi administrator.',
+                'email' => 'Akun Anda tidak dapat digunakan. Hubungi administrator.',
             ]);
         }
 
