@@ -67,31 +67,15 @@ const authorHref = computed(() => {
         </div>
 
         <Link
-            v-if="post.type === 'article' && post.title"
+            v-if="post.title"
             :href="href"
             class="mt-1.5 block text-sm font-semibold tracking-tight text-zinc-900 hover:underline"
         >
             {{ post.title }}
         </Link>
 
-        <LinkifiedText
-            :html="post.rendered_html"
-            size="base"
-            class="mt-1 line-clamp-4 text-sm"
-        />
-
-        <div
-            v-if="post.media?.length"
-            class="mt-2 grid grid-cols-3 gap-1.5 overflow-hidden rounded-lg"
-        >
-            <img
-                v-for="media in post.media.slice(0, 3)"
-                :key="media.id"
-                :src="media.thumb_url || media.url"
-                :alt="`Media oleh ${post.author?.name ?? 'pengguna'}`"
-                class="aspect-square w-full rounded-lg object-cover"
-                loading="lazy"
-            />
-        </div>
+        <p class="mt-1 text-sm line-clamp-3 text-zinc-600">
+            {{ post.excerpt }}
+        </p>
     </div>
 </template>

@@ -98,6 +98,9 @@ class PostObserver
         PostMedia::where('post_id', $post->id)->get()->each(function (PostMedia $item) use ($media): void {
             $media->deleteFiles($item);
         });
+
+        $media->deleteCoverFiles($post->cover_path, $post->cover_thumb_path);
+        $media->deleteInlineImages($post->body);
     }
 
     protected function refreshTagCounts(Post $post): void

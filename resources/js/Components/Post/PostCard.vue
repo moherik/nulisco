@@ -35,8 +35,18 @@ const authorHref = computed(() => {
     return route('profile.show', { username });
 });
 
-const isArticle = computed(() => props.post.type === 'article');
-const showTitle = computed(() => isArticle.value && Boolean(props.post.title) && !props.compact);
+const isArticle = computed(() => Boolean(props.post.title));
+const showTitle = computed(() => isArticle.value && !props.compact);
+const showExcerptOnly = computed(
+    () => Boolean(props.post.excerpt) && !props.large && !props.compact && isArticle.value,
+);
+const showCover = computed(
+    () =>
+        Boolean(props.post.cover_thumb_url || props.post.cover_url) &&
+        !props.compact &&
+        !(props.post.cover_from_body && (props.large || !showExcerptOnly.value)),
+);
+const coverSrc = computed(() => props.post.cover_thumb_url || props.post.cover_url);
 const editHref = computed(() =>
     route.has('posts.edit') ? route('posts.edit', props.post.slug ?? props.post.id) : null,
 );
@@ -80,11 +90,20 @@ const destroy = () => {
         </component>
 
         <div class="min-w-0 flex-1">
+            <Link
+                v-if="showTitle"
+                :href="postHref"
+                class="mt-1.5 block font-semibold tracking-tight text-zinc-900 hover:underline"
+                :class="large ? 'text-2xl leading-snug' : 'text-lg leading-snug'"
+            >
+                {{ post.title }}
+            </Link>
+
             <div class="flex flex-wrap items-center gap-x-1.5 text-sm leading-5">
                 <component
                     :is="authorHref ? Link : 'span'"
                     :href="authorHref ?? undefined"
-                    class="truncate font-semibold text-zinc-900"
+                    class="truncate font-medium text-zinc-900"
                     :class="authorHref ? 'hover:underline' : ''"
                 >
                     {{ post.author?.name ?? 'Pengguna' }}
@@ -102,34 +121,41 @@ const destroy = () => {
                     <Icon name="lock" :size="11" />
                     Pengikut
                 </span>
+                <span
+                    v-if="post.category"
+                    class="inline-flex items-center rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-600"
+                >
+                    {{ post.category.name }}
+                </span>
             </div>
 
             <Link
-                v-if="showTitle"
+                v-if="showCover"
                 :href="postHref"
-                class="mt-1 block font-semibold tracking-tight text-zinc-900 hover:underline"
-                :class="large ? 'text-2xl leading-snug' : 'text-lg leading-snug'"
+                class="my-4 block overflow-hidden rounded-xl border border-zinc-200 bg-zinc-100"
             >
-                {{ post.title }}
+                <img
+                    :src="coverSrc"
+                    :alt="post.title || 'Gambar sampul'"
+                    class="aspect-video w-full object-cover transition hover:scale-[1.01]"
+                    loading="lazy"
+                />
             </Link>
 
+            <p
+                v-if="showExcerptOnly"
+                class="post-content mt-1 line-clamp-3 text-zinc-600"
+            >
+                {{ post.excerpt }}
+            </p>
+
             <LinkifiedText
+                v-else
                 :html="post.rendered_html"
                 :size="large ? 'large' : 'base'"
-                class="mt-1"
+                class="mt-2"
                 :class="large ? '' : 'line-clamp-[16]'"
             />
-
-            <div v-if="post.tags?.length" class="mt-2 flex flex-wrap gap-1.5">
-                <Link
-                    v-for="tag in post.tags"
-                    :key="tag.id ?? tag.slug"
-                    :href="tagHref(tag)"
-                    class="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-600 transition hover:bg-violet-100 hover:underline"
-                >
-                    #{{ tag.name }}
-                </Link>
-            </div>
 
             <MediaGallery :media="post.media" />
 
@@ -163,6 +189,17 @@ const destroy = () => {
                 >
                     <Icon name="trash" :size="16" />
                 </button>
+            </div>
+
+            <div v-if="post.tags?.length" class="mt-2 flex flex-wrap gap-1.5">
+                <Link
+                    v-for="tag in post.tags"
+                    :key="tag.id ?? tag.slug"
+                    :href="tagHref(tag)"
+                    class="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-600 transition hover:bg-violet-100 hover:underline"
+                >
+                    #{{ tag.name }}
+                </Link>
             </div>
         </div>
     </article>

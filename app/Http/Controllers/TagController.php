@@ -30,7 +30,7 @@ class TagController extends Controller
             ->topLevel()
             ->whereHas('tags', fn (Builder $query) => $query->whereKey($tag->id))
             ->recent()
-            ->with(['author', 'media', 'quotedPost.author', 'quotedPost.media', 'tags'])
+            ->with(['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'tags'])
             ->withViewerState($viewer)
             ->cursorPaginate($perPage)
             ->withQueryString();

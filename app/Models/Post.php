@@ -3,16 +3,18 @@
 namespace App\Models;
 
 use App\Enums\PostStatus;
-use App\Enums\PostType;
 use App\Enums\PostVisibility;
+use App\Services\Posts\ContentParser;
 use Database\Factories\PostFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Storage;
 
 class Post extends Model
 {
@@ -29,11 +31,15 @@ class Post extends Model
         'parent_id',
         'root_id',
         'quoted_post_id',
-        'type',
+        'category_id',
         'title',
         'slug',
+        'excerpt',
         'body',
         'rendered_html',
+        'cover_path',
+        'cover_thumb_path',
+        'cover_image',
         'visibility',
         'status',
         'edited_at',
@@ -45,7 +51,6 @@ class Post extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'type' => 'post',
         'visibility' => 'public',
         'status' => 'published',
     ];
@@ -58,7 +63,7 @@ class Post extends Model
     protected function casts(): array
     {
         return [
-            'type' => PostType::class,
+            'category_id' => 'integer',
             'visibility' => PostVisibility::class,
             'status' => PostStatus::class,
             'edited_at' => 'datetime',
@@ -115,6 +120,78 @@ class Post extends Model
     public function quotedPost(): BelongsTo
     {
         return $this->belongsTo(self::class, 'quoted_post_id');
+    }
+
+    /**
+     * @return BelongsTo<Category, $this>
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    protected function coverUrl(): Attribute
+    {
+        return Attribute::get(function (): ?string {
+            $source = $this->coverSourceFromBody();
+
+            if ($source !== null) {
+                return $this->resolveImageUrl($source);
+            }
+
+            return $this->cover_path
+                ? $this->storage()->url($this->cover_path)
+                : null;
+        });
+    }
+
+    protected function coverThumbUrl(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->cover_thumb_path
+            ? $this->storage()->url($this->cover_thumb_path)
+            : $this->cover_url);
+    }
+
+    /**
+     * Whether the article cover is taken from an image embedded in the body.
+     */
+    protected function coverFromBody(): Attribute
+    {
+        return Attribute::get(fn (): bool => $this->coverSourceFromBody() !== null);
+    }
+
+    /**
+     * Resolve the cover source among body images: the explicitly chosen image
+     * when still present, otherwise the first image in the body.
+     */
+    public function coverSourceFromBody(): ?string
+    {
+        $images = app(ContentParser::class)->extractImageSources((string) ($this->body ?? ''));
+
+        if ($images === []) {
+            return null;
+        }
+
+        $selected = trim((string) ($this->cover_image ?? ''));
+
+        if ($selected !== '' && in_array($selected, $images, true)) {
+            return $selected;
+        }
+
+        return $images[0];
+    }
+
+    protected function resolveImageUrl(string $source): string
+    {
+        if (
+            preg_match('#^(?:https?:)?//#i', $source) === 1
+            || str_starts_with($source, '/')
+            || str_starts_with($source, 'data:')
+        ) {
+            return $source;
+        }
+
+        return $this->storage()->url($source);
     }
 
     /**
@@ -272,11 +349,6 @@ class Post extends Model
             ->orderByDesc('id');
     }
 
-    public function isArticle(): bool
-    {
-        return $this->type === PostType::Article;
-    }
-
     public function isReply(): bool
     {
         return $this->parent_id !== null;
@@ -290,5 +362,10 @@ class Post extends Model
     public function isPendingOrHidden(): bool
     {
         return $this->trashed() || $this->status !== PostStatus::Published;
+    }
+
+    protected function storage(): \Illuminate\Contracts\Filesystem\Filesystem
+    {
+        return Storage::disk((string) config('nulisco.posts.media_disk', 'public'));
     }
 }

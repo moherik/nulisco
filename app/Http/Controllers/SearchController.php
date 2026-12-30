@@ -117,7 +117,7 @@ class SearchController extends Controller
                     ->orWhereRaw("body LIKE ? ESCAPE '!'", [$pattern]);
             })
             ->recent()
-            ->with(['author', 'media', 'quotedPost.author', 'quotedPost.media', 'tags'])
+            ->with(['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'tags'])
             ->withViewerState($viewer)
             ->cursorPaginate($perPage)
             ->withQueryString();

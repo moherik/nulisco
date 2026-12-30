@@ -22,7 +22,7 @@ class MediaTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)->post(route('posts.store'), [
-            'type' => 'post',
+            'title' => 'Artikel satu gambar',
             'body' => 'Dengan satu gambar',
             'media' => [UploadedFile::fake()->image('foto.jpg', 1200, 800)],
         ])->assertSessionHasNoErrors();
@@ -53,7 +53,7 @@ class MediaTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)->post(route('posts.store'), [
-            'type' => 'post',
+            'title' => 'Artikel tiga gambar',
             'body' => 'Dengan tiga gambar',
             'media' => [
                 UploadedFile::fake()->image('satu.jpg', 640, 480),
@@ -78,7 +78,7 @@ class MediaTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)->post(route('posts.store'), [
-            'type' => 'post',
+            'title' => 'Artikel dengan gambar',
             'body' => 'Postingan dengan gambar',
             'media' => [UploadedFile::fake()->image('foto.jpg', 900, 600)],
         ])->assertSessionHasNoErrors();

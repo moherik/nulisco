@@ -175,6 +175,16 @@ const emptyState = computed(() => {
             >
                 <FollowButton :profile="profile" @updated="onFollowUpdated" />
             </div>
+
+            <div v-else-if="profile.is_self" class="mt-4 flex items-center gap-2">
+                <Link
+                    :href="route('posts.create')"
+                    class="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800"
+                >
+                    <Icon name="pen" :size="17" />
+                    Tulis artikel
+                </Link>
+            </div>
         </div>
 
         <TabBar :tabs="tabs" :active="tab" />

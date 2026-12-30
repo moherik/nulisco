@@ -97,10 +97,10 @@ const composerHref = computed(() => resolveHref('posts.create', undefined));
                             <Link
                                 v-if="item.href"
                                 :href="item.href"
-                                class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium transition"
+                                class="flex items-center gap-3 rounded-full px-3 py-2.5 text-[15px] font-medium transition"
                                 :class="
                                     item.active
-                                        ? 'bg-zinc-900 text-white'
+                                        ? 'bg-violet-100'
                                         : 'text-zinc-700 hover:bg-zinc-200/70'
                                 "
                             >
@@ -118,7 +118,7 @@ const composerHref = computed(() => resolveHref('posts.create', undefined));
 
                             <span
                                 v-else
-                                class="flex cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-medium text-zinc-400"
+                                class="flex cursor-not-allowed items-center gap-3 rounded-full px-3 py-2.5 text-[15px] font-medium text-zinc-400"
                             >
                                 <Icon :name="item.icon" />
                                 {{ item.label }}
@@ -135,7 +135,7 @@ const composerHref = computed(() => resolveHref('posts.create', undefined));
                         <Link
                             v-if="composerHref"
                             :href="composerHref"
-                            class="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700"
+                            class="flex w-full items-center justify-center gap-2 rounded-full bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-violet-700"
                         >
                             <Icon name="pen" :size="18" />
                             Tulis
@@ -250,6 +250,17 @@ const composerHref = computed(() => resolveHref('posts.create', undefined));
                 </div>
 
                 <slot />
+
+                <!-- Floating compose (mobile) -->
+                <Link
+                    v-if="user && composerHref"
+                    :href="composerHref"
+                    class="fixed bottom-20 right-4 z-40 grid h-14 w-14 place-items-center rounded-2xl bg-violet-600 text-white shadow-lg shadow-violet-600/30 transition hover:bg-violet-700 active:scale-95 md:hidden"
+                    title="Tulis artikel"
+                    aria-label="Tulis artikel"
+                >
+                    <Icon name="pen" :size="24" />
+                </Link>
 
                 <!-- Bottom nav (mobile) -->
                 <nav

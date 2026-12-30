@@ -12,6 +12,10 @@ Route::middleware(['auth', 'not_suspended'])->group(function () {
         ->middleware('throttle:post-create')
         ->name('posts.store');
 
+    Route::post('/posts/images', [PostController::class, 'storeImage'])
+        ->middleware('throttle:post-create')
+        ->name('posts.images.store');
+
     Route::get('/posts/{post}/edit', [PostController::class, 'edit'])->name('posts.edit');
     Route::patch('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');

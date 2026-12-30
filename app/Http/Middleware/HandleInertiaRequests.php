@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Http\Resources\UserSummaryResource;
+use App\Models\Category;
 use App\Models\User;
 use App\Services\Discovery\TrendingTags;
 use App\Services\Discovery\WhoToFollow;
@@ -58,6 +59,16 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'unreadNotificationsCount' => fn () => $user ? $user->unreadNotifications()->count() : 0,
+            'categories' => fn () => Category::query()
+                ->orderBy('name')
+                ->get(['id', 'slug', 'name'])
+                ->map(fn (Category $category): array => [
+                    'id' => $category->id,
+                    'slug' => $category->slug,
+                    'name' => $category->name,
+                ])
+                ->values()
+                ->all(),
             'trends' => fn () => app(TrendingTags::class)->top(),
             'suggestedUsers' => fn () => app(WhoToFollow::class)
                 ->forUser($user)

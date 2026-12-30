@@ -27,12 +27,17 @@ class PostResource extends JsonResource
 
         return [
             'id' => $post->id,
-            'type' => $post->type->value,
             'title' => $post->title,
             'slug' => $post->slug,
             'url' => route('posts.show', ['post' => $post->slug ?? $post->id], false),
+            'excerpt' => $post->excerpt,
             'body' => $post->body,
             'rendered_html' => $post->rendered_html,
+            'cover_url' => $post->cover_url,
+            'cover_thumb_url' => $post->cover_thumb_url,
+            'cover_image' => $post->cover_image,
+            'cover_from_body' => $post->cover_from_body,
+            'category' => $this->categoryData($post),
             'visibility' => $post->visibility->value,
             'created_at' => $post->created_at?->toIso8601String(),
             'edited_at' => $post->edited_at?->toIso8601String(),
@@ -95,12 +100,17 @@ class PostResource extends JsonResource
 
         return [
             'id' => $quoted->id,
-            'type' => $quoted->type->value,
             'title' => $quoted->title,
             'slug' => $quoted->slug,
             'url' => route('posts.show', ['post' => $quoted->slug ?? $quoted->id], false),
+            'excerpt' => $quoted->excerpt,
             'body' => $quoted->body,
             'rendered_html' => $quoted->rendered_html,
+            'cover_url' => $quoted->cover_url,
+            'cover_thumb_url' => $quoted->cover_thumb_url,
+            'cover_image' => $quoted->cover_image,
+            'cover_from_body' => $quoted->cover_from_body,
+            'category' => $this->categoryData($quoted),
             'created_at' => $quoted->created_at?->toIso8601String(),
             'author' => $author ? [
                 'id' => $author->id,
@@ -117,6 +127,22 @@ class PostResource extends JsonResource
                     'height' => $media->height,
                 ])->values()->all()
                 : [],
+        ];
+    }
+
+    /**
+     * @return array{id: int, slug: string, name: string}|null
+     */
+    protected function categoryData(Post $post): ?array
+    {
+        if (! $post->relationLoaded('category') || $post->category === null) {
+            return null;
+        }
+
+        return [
+            'id' => $post->category->id,
+            'slug' => $post->category->slug,
+            'name' => $post->category->name,
         ];
     }
 }

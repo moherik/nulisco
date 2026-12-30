@@ -15,7 +15,7 @@ class SearchTest extends TestCase
 
     public function test_search_page_renders_with_empty_results_for_short_queries(): void
     {
-        Post::factory()->create(['body' => 'Ada kata a di sini']);
+        Post::factory()->create(['title' => 'Judul', 'body' => 'Ada kata a di sini']);
 
         $this->withoutVite()
             ->get(route('search.index', ['q' => 'a']))
@@ -36,11 +36,12 @@ class SearchTest extends TestCase
         $author = User::factory()->create();
         $match = Post::factory()->create([
             'user_id' => $author->id,
+            'title' => 'Panduan Menulis',
             'body' => 'Belajar menulis cerita pendek setiap hari',
         ]);
-        Post::factory()->create(['body' => 'Resep masakan sederhana']);
-        Post::factory()->hidden()->create(['body' => 'Cerita rahasia yang disembunyikan']);
-        Post::factory()->followersOnly()->create(['body' => 'Cerita khusus pengikut']);
+        Post::factory()->create(['title' => 'Resep Masakan', 'body' => 'Resep masakan sederhana']);
+        Post::factory()->hidden()->create(['title' => 'Rahasia', 'body' => 'Cerita rahasia yang disembunyikan']);
+        Post::factory()->followersOnly()->create(['title' => 'Khusus', 'body' => 'Cerita khusus pengikut']);
         Post::factory()->reply($match)->create(['body' => 'Balasan berisi cerita pendek']);
 
         $this->withoutVite()
@@ -77,7 +78,7 @@ class SearchTest extends TestCase
 
     public function test_search_matches_article_titles(): void
     {
-        $article = Post::factory()->article('Panduan Menulis Esai')->create();
+        $article = Post::factory()->create(['title' => 'Panduan Menulis Esai', 'body' => 'Isi panduan']);
 
         $this->withoutVite()
             ->get(route('search.index', ['q' => 'Esai']))

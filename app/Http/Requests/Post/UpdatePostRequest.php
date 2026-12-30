@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Post;
 
-use App\Enums\PostType;
 use App\Enums\PostVisibility;
 use App\Models\Post;
 use Illuminate\Foundation\Http\FormRequest;
@@ -29,6 +28,15 @@ class UpdatePostRequest extends FormRequest
         if (is_string($this->input('title'))) {
             $this->merge(['title' => trim($this->input('title'))]);
         }
+
+        if (is_string($this->input('excerpt'))) {
+            $this->merge(['excerpt' => trim($this->input('excerpt'))]);
+        }
+
+        if (is_string($this->input('cover_image'))) {
+            $value = trim($this->input('cover_image'));
+            $this->merge(['cover_image' => $value === '' ? null : $value]);
+        }
     }
 
     /**
@@ -39,22 +47,46 @@ class UpdatePostRequest extends FormRequest
     public function rules(): array
     {
         $post = $this->route('post');
-        $isArticle = $post instanceof Post && $post->type === PostType::Article;
+        $isReply = $post instanceof Post && $post->isReply();
 
-        $maxBody = $isArticle
-            ? (int) config('nulisco.posts.max_article_chars', 50000)
-            : (int) config('nulisco.posts.max_chars', 500);
+        $maxBody = $isReply
+            ? (int) config('nulisco.posts.max_chars', 500)
+            : (int) config('nulisco.posts.max_article_chars', 50000);
 
         $maxTitle = (int) config('nulisco.posts.max_title_chars', 150);
+        $maxExcerpt = (int) config('nulisco.posts.excerpt_chars', 180);
+        $maxTags = (int) config('nulisco.posts.max_tags', 5);
         $maxMedia = (int) config('nulisco.posts.max_media', 4);
         $maxMediaSize = (int) config('nulisco.posts.max_media_size_kb', 5120);
 
         return [
-            'title' => $isArticle
-                ? ['required', 'string', 'max:'.$maxTitle]
-                : ['nullable', 'string', 'max:'.$maxTitle],
+            'title' => $isReply
+                ? ['prohibited']
+                : ['required', 'string', 'max:'.$maxTitle],
+            'excerpt' => $isReply
+                ? ['prohibited']
+                : ['nullable', 'string', 'max:'.$maxExcerpt],
             'body' => ['required', 'string', 'max:'.$maxBody],
             'visibility' => ['nullable', Rule::in([PostVisibility::Public->value, PostVisibility::Followers->value])],
+            'category_id' => $isReply
+                ? ['prohibited']
+                : ['nullable', 'integer', Rule::exists('categories', 'id')],
+            'tags' => $isReply
+                ? ['prohibited']
+                : ['nullable', 'array', 'max:'.$maxTags],
+            'tags.*' => ['string', 'max:80'],
+            'cover' => $isReply
+                ? ['prohibited']
+                : [
+                    'nullable',
+                    'image',
+                    'mimes:jpg,jpeg,png,webp,gif',
+                    'max:'.$maxMediaSize,
+                ],
+            'cover_image' => $isReply
+                ? ['prohibited']
+                : ['nullable', 'string', 'max:2048'],
+            'remove_cover' => ['nullable', 'boolean'],
             'remove_media' => ['nullable', 'array'],
             'remove_media.*' => ['integer'],
             'media' => ['nullable', 'array', 'max:'.$maxMedia],
@@ -107,18 +139,36 @@ class UpdatePostRequest extends FormRequest
     public function messages(): array
     {
         $post = $this->route('post');
-        $isArticle = $post instanceof Post && $post->type === PostType::Article;
+        $isReply = $post instanceof Post && $post->isReply();
 
-        $maxBody = $isArticle
-            ? (int) config('nulisco.posts.max_article_chars', 50000)
-            : (int) config('nulisco.posts.max_chars', 500);
+        $maxBody = $isReply
+            ? (int) config('nulisco.posts.max_chars', 500)
+            : (int) config('nulisco.posts.max_article_chars', 50000);
 
         return [
             'title.required' => 'Judul artikel wajib diisi.',
+            'title.prohibited' => 'Balasan tidak dapat memiliki judul.',
             'title.max' => 'Judul maksimal :max karakter.',
+            'excerpt.prohibited' => 'Balasan tidak dapat memiliki deskripsi singkat.',
+            'excerpt.max' => 'Deskripsi singkat maksimal :max karakter.',
+            'excerpt.string' => 'Deskripsi singkat tidak valid.',
             'body.required' => 'Isi konten wajib diisi.',
             'body.max' => 'Isi konten maksimal '.$maxBody.' karakter.',
             'visibility.in' => 'Visibilitas tidak valid.',
+            'category_id.exists' => 'Kategori tidak ditemukan.',
+            'category_id.prohibited' => 'Balasan tidak dapat memiliki kategori.',
+            'tags.prohibited' => 'Balasan tidak dapat memiliki tag.',
+            'tags.array' => 'Tag tidak valid.',
+            'tags.max' => 'Maksimal :max tag per artikel.',
+            'tags.*.string' => 'Tag tidak valid.',
+            'tags.*.max' => 'Tag maksimal :max karakter.',
+            'cover.prohibited' => 'Balasan tidak dapat memiliki gambar sampul.',
+            'cover.image' => 'Gambar sampul harus berupa gambar.',
+            'cover.mimes' => 'Format gambar sampul harus jpg, jpeg, png, webp, atau gif.',
+            'cover.max' => 'Ukuran gambar sampul maksimal :max KB.',
+            'cover_image.prohibited' => 'Balasan tidak dapat memiliki gambar sampul.',
+            'cover_image.string' => 'Gambar sampul tidak valid.',
+            'cover_image.max' => 'Gambar sampul tidak valid.',
             'media.array' => 'Media tidak valid.',
             'media.max' => 'Maksimal :max media per postingan.',
             'media.*.required' => 'Berkas media tidak valid.',
@@ -135,8 +185,15 @@ class UpdatePostRequest extends FormRequest
     {
         return [
             'title' => 'judul',
+            'excerpt' => 'deskripsi singkat',
             'body' => 'isi konten',
             'visibility' => 'visibilitas',
+            'category_id' => 'kategori',
+            'tags' => 'tag',
+            'tags.*' => 'tag',
+            'cover' => 'gambar sampul',
+            'cover_image' => 'gambar sampul',
+            'remove_cover' => 'hapus gambar sampul',
             'media' => 'media',
             'media.*' => 'media',
         ];

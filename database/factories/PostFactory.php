@@ -3,7 +3,6 @@
 namespace Database\Factories;
 
 use App\Enums\PostStatus;
-use App\Enums\PostType;
 use App\Enums\PostVisibility;
 use App\Models\Post;
 use App\Models\User;
@@ -20,38 +19,34 @@ class PostFactory extends Factory
     /**
      * Define the model's default state.
      *
+     * A top-level post is always an article.
+     *
      * @return array<string, mixed>
      */
     public function definition(): array
     {
+        $title = rtrim(fake()->sentence(4), '.');
+        $body = fake()->paragraphs(3, true);
+        $slug = Str::slug($title);
+
         return [
             'user_id' => User::factory(),
             'parent_id' => null,
             'root_id' => null,
             'quoted_post_id' => null,
-            'type' => PostType::Post,
-            'title' => null,
-            'slug' => null,
-            'body' => rtrim(fake()->sentence(12), '.').'.',
+            'category_id' => null,
+            'title' => $title,
+            'slug' => ($slug !== '' ? $slug : 'artikel').'-'.Str::lower(Str::random(6)),
+            'excerpt' => Str::limit(trim(preg_replace('/\s+/', ' ', $body) ?? ''), 180),
+            'body' => $body,
             'rendered_html' => null,
+            'cover_path' => null,
+            'cover_thumb_path' => null,
+            'cover_image' => null,
             'visibility' => PostVisibility::Public,
             'status' => PostStatus::Published,
             'edited_at' => null,
         ];
-    }
-
-    public function article(?string $title = null): static
-    {
-        return $this->state(function () use ($title) {
-            $title ??= fake()->sentence(4);
-
-            return [
-                'type' => PostType::Article,
-                'title' => rtrim($title, '.'),
-                'slug' => Str::slug($title).'-'.Str::lower(Str::random(6)),
-                'body' => fake()->paragraphs(3, true),
-            ];
-        });
     }
 
     public function reply(Post $parent): static
@@ -60,9 +55,10 @@ class PostFactory extends Factory
             'user_id' => User::factory(),
             'parent_id' => $parent->id,
             'root_id' => $parent->root_id ?? $parent->id,
-            'type' => PostType::Post,
             'title' => null,
             'slug' => null,
+            'excerpt' => null,
+            'body' => rtrim(fake()->sentence(12), '.').'.',
         ]);
     }
 

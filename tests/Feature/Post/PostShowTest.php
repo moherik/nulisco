@@ -27,7 +27,7 @@ class PostShowTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('PostShow')
                 ->where('post.id', $post->id)
-                ->where('post.type', 'post')
+                ->where('post.title', $post->title)
                 ->where('post.body', 'Halo #nulisco')
                 ->where('post.author.username', 'budi')
                 ->where('post.viewer.can_edit', false)
@@ -40,15 +40,15 @@ class PostShowTest extends TestCase
 
     public function test_articles_can_be_resolved_by_slug(): void
     {
-        $post = Post::factory()->article('Artikel Slug')->create();
+        $post = Post::factory()->create(['title' => 'Artikel Slug', 'slug' => 'artikel-slug']);
 
         $this->get(route('posts.show', $post->slug))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('PostShow')
                 ->where('post.id', $post->id)
-                ->where('post.slug', $post->slug)
-                ->where('post.type', 'article')
+                ->where('post.slug', 'artikel-slug')
+                ->where('post.title', 'Artikel Slug')
                 ->where('post.visibility', 'public')
             );
     }
@@ -180,8 +180,9 @@ class PostShowTest extends TestCase
     public function test_edit_page_is_available_for_the_author_only(): void
     {
         $author = User::factory()->create();
-        $post = Post::factory()->article('Judul Artikel')->create([
+        $post = Post::factory()->create([
             'user_id' => $author->id,
+            'title' => 'Judul Artikel',
         ]);
         $stranger = User::factory()->create();
 

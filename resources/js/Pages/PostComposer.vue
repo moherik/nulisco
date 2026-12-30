@@ -1,46 +1,47 @@
 <script setup>
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
-import AppLayout from '@/Layouts/AppLayout.vue';
+import WriterLayout from '@/Layouts/WriterLayout.vue';
 import Icon from '@/Components/Ui/Icon.vue';
-import Composer from '@/Components/Post/Composer.vue';
-import { useRoute } from '@/Composables/useRoute';
+import ArticleComposer from '@/Components/Post/ArticleComposer.vue';
 
 const props = defineProps({
     quoted_post: { type: Object, default: null },
 });
 
 const page = usePage();
-const route = useRoute();
 
 const user = computed(() => page.props.auth?.user ?? null);
-const backHref = computed(() => (route.has('feed') ? route('feed') : route('home')));
-const title = computed(() => (props.quoted_post ? 'Kutip postingan' : 'Tulis'));
 </script>
 
 <template>
-    <AppLayout title="Tulis">
-        <template #header>
-            <div class="flex items-center gap-2">
-                <Link
-                    :href="backHref"
-                    class="-ml-2 rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
-                    title="Kembali"
-                >
-                    <Icon name="arrow-left" :size="20" />
-                </Link>
-                <h1 class="text-lg font-semibold tracking-tight">{{ title }}</h1>
+    <WriterLayout title="Tulis artikel">
+        <ArticleComposer v-if="user" :quoted-post="props.quoted_post" autofocus />
+
+        <div v-else class="flex flex-1 flex-col items-center justify-center px-6 py-20 text-center">
+            <div class="grid h-16 w-16 place-items-center rounded-2xl bg-violet-50 text-violet-600">
+                <Icon name="pen" :size="30" />
             </div>
-        </template>
-
-        <Composer v-if="user" mode="page" autofocus :quoted-post="quoted_post" />
-
-        <div v-else class="px-6 py-16 text-center text-sm text-zinc-500">
-            Silakan
-            <Link :href="route('login')" class="font-semibold text-violet-600 hover:underline">
-                masuk
-            </Link>
-            untuk mulai menulis.
+            <h2 class="mt-5 text-lg font-semibold tracking-tight text-zinc-900">
+                Masuk untuk mulai menulis
+            </h2>
+            <p class="mt-2 max-w-sm text-sm leading-relaxed text-zinc-500">
+                Anda perlu masuk ke akun Nulisco terlebih dahulu untuk menerbitkan artikel.
+            </p>
+            <div class="mt-6 flex items-center gap-3">
+                <Link
+                    :href="route('login')"
+                    class="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800"
+                >
+                    Masuk
+                </Link>
+                <Link
+                    :href="route('register')"
+                    class="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-50"
+                >
+                    Daftar
+                </Link>
+            </div>
         </div>
-    </AppLayout>
+    </WriterLayout>
 </template>

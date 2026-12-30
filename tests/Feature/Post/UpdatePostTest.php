@@ -37,36 +37,72 @@ class UpdatePostTest extends TestCase
         $this->assertSame('Isi awal', $post->fresh()->body);
     }
 
-    public function test_author_can_update_a_short_post_via_method_spoofing(): void
+    public function test_author_can_update_an_article_via_method_spoofing(): void
     {
         $author = User::factory()->create();
         $post = Post::factory()->create([
             'user_id' => $author->id,
+            'title' => 'Judul Awal',
             'body' => 'Isi awal',
         ]);
 
         $this->actingAs($author)
             ->post(route('posts.update', $post->id), [
                 '_method' => 'patch',
-                'body' => 'Isi baru #diperbarui',
+                'title' => 'Judul Awal',
+                'body' => 'Isi baru **tebal** #diperbarui',
             ])
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('posts.show', $post->id))
+            ->assertRedirect(route('posts.show', $post->slug))
             ->assertSessionHas('success');
 
         $post->refresh();
 
-        $this->assertSame('Isi baru #diperbarui', $post->body);
+        $this->assertSame('Isi baru **tebal** #diperbarui', $post->body);
+        $this->assertStringContainsString('<strong>tebal</strong>', $post->rendered_html);
         $this->assertStringContainsString('/tags/diperbarui', $post->rendered_html);
+        $this->assertStringContainsString('Isi baru tebal', (string) $post->excerpt);
         $this->assertNotNull($post->edited_at);
         $this->assertSame(1, $author->fresh()->posts_count);
+    }
+
+    public function test_manual_excerpt_is_saved_and_reset_to_auto_when_emptied(): void
+    {
+        $author = User::factory()->create();
+        $post = Post::factory()->create([
+            'user_id' => $author->id,
+            'title' => 'Judul Awal',
+            'body' => 'Isi awal',
+        ]);
+
+        $this->actingAs($author)
+            ->patch(route('posts.update', $post->id), [
+                'title' => 'Judul Awal',
+                'excerpt' => '  Ringkasan   manual.  ',
+                'body' => 'Isi artikel.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Ringkasan manual.', $post->fresh()->excerpt);
+
+        $this->actingAs($author)
+            ->patch(route('posts.update', $post->id), [
+                'title' => 'Judul Awal',
+                'excerpt' => '',
+                'body' => 'Isi terbaru artikel.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertStringContainsString('Isi terbaru', (string) $post->fresh()->excerpt);
     }
 
     public function test_article_slug_is_immutable_when_title_changes(): void
     {
         $author = User::factory()->create();
-        $post = Post::factory()->article('Judul Lama')->create([
+        $post = Post::factory()->create([
             'user_id' => $author->id,
+            'title' => 'Judul Lama',
+            'slug' => 'judul-lama',
         ]);
         $originalSlug = $post->slug;
 
@@ -84,7 +120,23 @@ class UpdatePostTest extends TestCase
         $this->assertNotNull($post->edited_at);
     }
 
-    public function test_update_validates_body_length(): void
+    public function test_update_validates_reply_body_length(): void
+    {
+        $author = User::factory()->create();
+        $root = Post::factory()->create();
+        $reply = Post::factory()->reply($root)->create([
+            'user_id' => $author->id,
+            'body' => 'Isi awal',
+        ]);
+
+        $this->actingAs($author)
+            ->patch(route('posts.update', $reply->id), ['body' => str_repeat('a', 501)])
+            ->assertSessionHasErrors('body');
+
+        $this->assertSame('Isi awal', $reply->fresh()->body);
+    }
+
+    public function test_update_requires_a_title_for_articles(): void
     {
         $author = User::factory()->create();
         $post = Post::factory()->create([
@@ -93,10 +145,122 @@ class UpdatePostTest extends TestCase
         ]);
 
         $this->actingAs($author)
-            ->patch(route('posts.update', $post->id), ['body' => str_repeat('a', 501)])
-            ->assertSessionHasErrors('body');
+            ->patch(route('posts.update', $post->id), ['title' => '', 'body' => 'Isi baru'])
+            ->assertSessionHasErrors('title');
+    }
 
-        $this->assertSame('Isi awal', $post->fresh()->body);
+    public function test_article_category_and_tags_can_be_updated(): void
+    {
+        $author = User::factory()->create();
+        $post = Post::factory()->create(['user_id' => $author->id]);
+        $category = \App\Models\Category::factory()->create(['name' => 'Bisnis', 'slug' => 'bisnis']);
+
+        $this->actingAs($author)
+            ->patch(route('posts.update', $post->id), [
+                'title' => $post->title,
+                'body' => 'Isi artikel #hashtag',
+                'category_id' => $category->id,
+                'tags' => ['Strategi'],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $post->refresh();
+
+        $this->assertSame($category->id, $post->category_id);
+        $this->assertEqualsCanonicalizing(['strategi', 'hashtag'], $post->tags()->pluck('slug')->all());
+    }
+
+    public function test_author_can_replace_and_remove_the_cover(): void
+    {
+        Storage::fake('public');
+
+        $author = User::factory()->create();
+        $post = Post::factory()->create(['user_id' => $author->id]);
+
+        $this->actingAs($author)->patch(route('posts.update', $post->id), [
+            'title' => $post->title,
+            'body' => $post->body,
+            'cover' => UploadedFile::fake()->image('sampul.jpg', 1000, 700),
+        ])->assertSessionHasNoErrors();
+
+        $post->refresh();
+        $firstCover = $post->cover_path;
+        $storage = Storage::disk('public');
+        $storage->assertExists($firstCover);
+
+        $this->actingAs($author)->patch(route('posts.update', $post->id), [
+            'title' => $post->title,
+            'body' => $post->body,
+            'cover' => UploadedFile::fake()->image('sampul-baru.jpg', 1000, 700),
+        ])->assertSessionHasNoErrors();
+
+        $post->refresh();
+        $this->assertNotSame($firstCover, $post->cover_path);
+        $storage->assertMissing($firstCover);
+        $storage->assertExists($post->cover_path);
+
+        $secondCover = $post->cover_path;
+        $secondThumb = $post->cover_thumb_path;
+
+        $this->actingAs($author)->patch(route('posts.update', $post->id), [
+            'title' => $post->title,
+            'body' => $post->body,
+            'remove_cover' => true,
+        ])->assertSessionHasNoErrors();
+
+        $post->refresh();
+        $this->assertNull($post->cover_path);
+        $this->assertNull($post->cover_thumb_path);
+        $storage->assertMissing($secondCover);
+        $storage->assertMissing($secondThumb);
+    }
+
+    public function test_author_can_select_and_clear_a_body_image_cover(): void
+    {
+        $author = User::factory()->create();
+        $first = '/storage/posts/inline/2026/12/pertama.webp';
+        $second = '/storage/posts/inline/2026/12/kedua.webp';
+        $body = "![Pertama]({$first})\n\n![Kedua]({$second})";
+        $post = Post::factory()->create([
+            'user_id' => $author->id,
+            'body' => $body,
+            'rendered_html' => app(\App\Services\Posts\ContentParser::class)->render($body),
+        ]);
+
+        $this->actingAs($author)->patch(route('posts.update', $post->id), [
+            'title' => $post->title,
+            'body' => $body,
+            'cover_image' => $second,
+        ])->assertSessionHasNoErrors();
+
+        $post->refresh();
+        $this->assertSame($second, $post->cover_image);
+        $this->assertSame($second, $post->cover_url);
+
+        $this->actingAs($author)->patch(route('posts.update', $post->id), [
+            'title' => $post->title,
+            'body' => $body,
+            'cover_image' => '',
+        ])->assertSessionHasNoErrors();
+
+        $post->refresh();
+        $this->assertNull($post->cover_image);
+        $this->assertSame($first, $post->cover_url);
+
+        $this->actingAs($author)->patch(route('posts.update', $post->id), [
+            'title' => $post->title,
+            'body' => $body,
+            'cover_image' => $second,
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($author)->patch(route('posts.update', $post->id), [
+            'title' => $post->title,
+            'body' => "![Pertama]({$first})",
+        ])->assertSessionHasNoErrors();
+
+        $post->refresh();
+        $this->assertNull($post->cover_image);
+        $this->assertSame($first, $post->cover_url);
     }
 
     public function test_author_can_remove_and_add_media(): void
@@ -106,7 +270,7 @@ class UpdatePostTest extends TestCase
         $author = User::factory()->create();
 
         $this->actingAs($author)->post(route('posts.store'), [
-            'type' => 'post',
+            'title' => 'Artikel bermedia',
             'body' => 'Postingan bermedia',
             'media' => [
                 UploadedFile::fake()->image('a.jpg', 800, 600),
@@ -122,6 +286,7 @@ class UpdatePostTest extends TestCase
 
         $this->actingAs($author)
             ->patch(route('posts.update', $post->id), [
+                'title' => 'Artikel bermedia',
                 'body' => 'Postingan bermedia (diperbarui)',
                 'remove_media' => $removed->pluck('id')->all(),
                 'media' => [UploadedFile::fake()->image('d.jpg', 800, 600)],
@@ -145,7 +310,7 @@ class UpdatePostTest extends TestCase
         $author = User::factory()->create();
 
         $this->actingAs($author)->post(route('posts.store'), [
-            'type' => 'post',
+            'title' => 'Artikel empat media',
             'body' => 'Empat media',
             'media' => collect(range(1, 4))
                 ->map(fn (int $i): UploadedFile => UploadedFile::fake()->image("foto{$i}.jpg"))
@@ -156,6 +321,7 @@ class UpdatePostTest extends TestCase
 
         $this->actingAs($author)
             ->patch(route('posts.update', $post->id), [
+                'title' => 'Artikel empat media',
                 'body' => 'Tambah media',
                 'media' => [UploadedFile::fake()->image('extra.jpg')],
             ])
@@ -187,6 +353,7 @@ class UpdatePostTest extends TestCase
         $post = Post::factory()->create(['user_id' => $author->id]);
 
         $this->actingAs($author)->patch(route('posts.update', $post->id), [
+            'title' => $post->title,
             'body' => 'Postingan',
             'media' => [UploadedFile::fake()->image('a.jpg')],
         ])->assertSessionHasNoErrors();
@@ -194,6 +361,7 @@ class UpdatePostTest extends TestCase
         $media = PostMedia::firstOrFail();
 
         $this->actingAs($author)->patch(route('posts.update', $post->id), [
+            'title' => $post->title,
             'body' => 'Postingan tanpa media',
             'remove_media' => [$media->id],
         ])->assertSessionHasNoErrors();

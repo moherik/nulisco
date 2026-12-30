@@ -101,7 +101,7 @@ class DeletePostTest extends TestCase
         $author = User::factory()->create();
 
         $this->actingAs($author)->post(route('posts.store'), [
-            'type' => 'post',
+            'title' => 'Artikel bermedia',
             'body' => 'Postingan bermedia',
             'media' => [UploadedFile::fake()->image('a.jpg', 800, 600)],
         ])->assertSessionHasNoErrors();

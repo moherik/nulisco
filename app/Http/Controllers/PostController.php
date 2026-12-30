@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Post\StorePostImageRequest;
 use App\Http\Requests\Post\StorePostRequest;
 use App\Http\Requests\Post\UpdatePostRequest;
 use App\Http\Resources\PostResource;
 use App\Models\Post;
+use App\Services\Posts\MediaService;
 use App\Services\Posts\PostService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -18,6 +22,7 @@ class PostController extends Controller
 {
     public function __construct(
         protected PostService $posts,
+        protected MediaService $media,
     ) {}
 
     /**
@@ -28,7 +33,7 @@ class PostController extends Controller
         abort_unless(Gate::allows('view', $post), 404);
 
         $viewer = $request->user();
-        $relations = ['author', 'media', 'quotedPost.author', 'quotedPost.media', 'tags'];
+        $relations = ['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'tags'];
 
         $root = $post;
 
@@ -66,6 +71,18 @@ class PostController extends Controller
     }
 
     /**
+     * Upload an image inserted directly into the article editor.
+     */
+    public function storeImage(StorePostImageRequest $request): JsonResponse
+    {
+        $file = $request->file('image');
+
+        abort_unless($file instanceof UploadedFile, 422);
+
+        return response()->json($this->media->storeInline($file), 201);
+    }
+
+    /**
      * Display the standalone composer page.
      */
     public function create(Request $request): Response
@@ -76,7 +93,7 @@ class PostController extends Controller
 
         if ($quoteId = $request->integer('quote')) {
             $quoted = Post::query()
-                ->with(['author', 'media'])
+                ->with(['author', 'media', 'category'])
                 ->find($quoteId);
 
             if ($quoted !== null && Gate::allows('view', $quoted)) {
@@ -109,22 +126,25 @@ class PostController extends Controller
             abort_unless(Gate::allows('view', $quoted), 404);
         }
 
+        $cover = $request->file('cover');
+
         $post = $this->posts->create(
             $request->user(),
             $data,
             array_values(array_filter((array) $request->file('media', []))),
             $parent,
+            $cover instanceof UploadedFile ? $cover : null,
         );
 
-        if ($post->isArticle()) {
+        if ($parent !== null) {
             return redirect()
-                ->route('posts.show', $post->slug ?? $post->id)
-                ->with('success', 'Artikel berhasil diterbitkan.');
+                ->back()
+                ->with('success', 'Balasan terkirim.');
         }
 
         return redirect()
-            ->back()
-            ->with('success', $parent ? 'Balasan terkirim.' : 'Postingan berhasil dibagikan.');
+            ->route('posts.show', $post->slug ?? $post->id)
+            ->with('success', 'Artikel berhasil diterbitkan.');
     }
 
     /**
@@ -134,7 +154,7 @@ class PostController extends Controller
     {
         abort_unless($request->user()?->can('update', $post) ?? false, 403);
 
-        $post->loadMissing(['author', 'media']);
+        $post->loadMissing(['author', 'media', 'category', 'tags']);
 
         return Inertia::render('PostEdit', [
             'post' => PostResource::make($post)->resolve($request),
@@ -148,11 +168,15 @@ class PostController extends Controller
     {
         $data = $request->validated();
 
+        $cover = $request->file('cover');
+
         $post = $this->posts->update(
             $post,
             $data,
             array_values(array_filter((array) $request->file('media', []))),
             array_values(array_map('intval', (array) ($data['remove_media'] ?? []))),
+            $cover instanceof UploadedFile ? $cover : null,
+            (bool) ($data['remove_cover'] ?? false),
         );
 
         return redirect()

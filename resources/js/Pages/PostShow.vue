@@ -23,9 +23,7 @@ const user = computed(() => page.props.auth?.user ?? null);
 const selectedTarget = ref(null);
 const replyTarget = computed(() => selectedTarget.value ?? props.post);
 
-const pageTitle = computed(() =>
-    props.post.type === 'article' && props.post.title ? props.post.title : 'Percakapan',
-);
+const pageTitle = computed(() => props.post.title || 'Percakapan');
 
 const backHref = computed(() =>
     route.has('feed') ? route('feed') : route.has('home') ? route('home') : null,
@@ -54,7 +52,7 @@ const selectTarget = (post) => {
                 >
                     <Icon name="arrow-left" :size="20" />
                 </Link>
-                <h1 class="truncate text-lg font-semibold tracking-tight">{{ pageTitle }}</h1>
+                <h1 class="truncate text-lg font-semibold tracking-tight">Postingan</h1>
             </div>
         </template>
 

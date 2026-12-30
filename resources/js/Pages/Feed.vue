@@ -4,7 +4,6 @@ import { InfiniteScroll, Link, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Icon from '@/Components/Ui/Icon.vue';
 import TabBar from '@/Components/Ui/TabBar.vue';
-import Composer from '@/Components/Post/Composer.vue';
 import PostCard from '@/Components/Post/PostCard.vue';
 import { useRoute } from '@/Composables/useRoute';
 
@@ -38,10 +37,6 @@ const tabs = computed(() => [
 <template>
     <AppLayout title="Beranda">
         <TabBar :tabs="tabs" :active="tab" />
-
-        <div v-if="user" class="border-b border-zinc-200">
-            <Composer mode="inline" />
-        </div>
 
         <InfiniteScroll
             v-if="hasPosts"
@@ -90,7 +85,7 @@ const tabs = computed(() => [
                     class="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800"
                 >
                     <Icon name="pen" :size="18" />
-                    Tulis postingan
+                    Tulis artikel
                 </Link>
             </div>
             <div v-else-if="!user" class="mt-6 flex items-center gap-3">

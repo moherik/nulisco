@@ -24,10 +24,11 @@ class QuotePostTest extends TestCase
 
         $this->actingAs($quoter)
             ->post(route('posts.store'), [
-                'type' => 'post',
+                'title' => 'Kutipan saya',
                 'body' => 'Menurut saya menarik.',
                 'quoted_post_id' => $post->id,
             ])
+            ->assertSessionHasNoErrors()
             ->assertRedirect();
 
         $quote = Post::query()
@@ -47,9 +48,11 @@ class QuotePostTest extends TestCase
 
         $this->actingAs($quoter)
             ->post(route('posts.store'), [
+                'title' => 'Setuju sekali',
                 'body' => 'Setuju sekali!',
                 'quoted_post_id' => $post->id,
             ])
+            ->assertSessionHasNoErrors()
             ->assertRedirect();
 
         $notification = $author->notifications()->first();
@@ -70,9 +73,11 @@ class QuotePostTest extends TestCase
 
         $this->actingAs($author)
             ->post(route('posts.store'), [
+                'title' => 'Tambahan penting',
                 'body' => 'Tambahan penting.',
                 'quoted_post_id' => $post->id,
             ])
+            ->assertSessionHasNoErrors()
             ->assertRedirect();
 
         $this->assertSame(1, $post->fresh()->quotes_count);
@@ -90,9 +95,11 @@ class QuotePostTest extends TestCase
 
         $this->actingAs($quoter)
             ->post(route('posts.store'), [
+                'title' => 'Kutipan saya',
                 'body' => 'Kutipan saya.',
                 'quoted_post_id' => $original->id,
             ])
+            ->assertSessionHasNoErrors()
             ->assertRedirect();
 
         $quote = Post::query()->where('user_id', $quoter->id)->firstOrFail();
@@ -116,6 +123,7 @@ class QuotePostTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('posts.store'), [
+                'title' => 'Kutipan',
                 'body' => 'Kutipan.',
                 'quoted_post_id' => 999999,
             ])
@@ -131,6 +139,7 @@ class QuotePostTest extends TestCase
 
         $this->actingAs($user)
             ->post(route('posts.store'), [
+                'title' => 'Mencoba mengutip',
                 'body' => 'Mencoba mengutip.',
                 'quoted_post_id' => $hidden->id,
             ])
@@ -167,9 +176,11 @@ class QuotePostTest extends TestCase
 
         $this->actingAs($quoter)
             ->post(route('posts.store'), [
+                'title' => 'Akan dihapus',
                 'body' => 'Akan dihapus.',
                 'quoted_post_id' => $original->id,
             ])
+            ->assertSessionHasNoErrors()
             ->assertRedirect();
 
         $quote = Post::query()->where('user_id', $quoter->id)->firstOrFail();

@@ -12,6 +12,8 @@ return [
         'max_chars' => 500,
         'max_article_chars' => 50000,
         'max_title_chars' => 150,
+        'excerpt_chars' => 180,
+        'max_tags' => 5,
         'max_media' => 4,
         'max_media_size_kb' => 5120,
         'feed_page_size' => 20,
@@ -51,6 +53,7 @@ return [
         'min_chars' => 2,
         'max_chars' => 100,
         'limit' => 20,
+        'suggestions_limit' => 6,
     ],
 
     /*
