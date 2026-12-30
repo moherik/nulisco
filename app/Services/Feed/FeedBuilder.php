@@ -19,7 +19,7 @@ abstract class FeedBuilder
             ->published()
             ->visibleTo($viewer)
             ->topLevel()
-            ->with(['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'tags'])
+            ->with(['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'quotedPost.tags', 'tags'])
             ->withViewerState($viewer);
     }
 }

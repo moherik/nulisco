@@ -25,6 +25,9 @@ const authorHref = computed(() => {
 
     return route('profile.show', { username });
 });
+
+const tagHref = (tag) =>
+    route.has('tags.show') ? route('tags.show', { slug: tag.slug }) : `/tags/${tag.slug}`;
 </script>
 
 <template>
@@ -77,5 +80,16 @@ const authorHref = computed(() => {
         <p class="mt-1 text-sm line-clamp-3 text-zinc-600">
             {{ post.excerpt }}
         </p>
+
+        <div v-if="post.tags?.length" class="mt-1.5 flex flex-wrap gap-1">
+            <Link
+                v-for="tag in post.tags"
+                :key="tag.id ?? tag.slug"
+                :href="tagHref(tag)"
+                class="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-600 transition hover:bg-violet-100 hover:underline"
+            >
+                #{{ tag.name }}
+            </Link>
+        </div>
     </div>
 </template>

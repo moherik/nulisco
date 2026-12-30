@@ -86,6 +86,19 @@ class PostPolicyTest extends TestCase
         $this->assertFalse(Gate::forUser($author)->allows('delete', $post));
     }
 
+    public function test_posts_by_suspended_authors_are_hidden_from_non_admins(): void
+    {
+        $author = User::factory()->suspended()->create();
+        $post = Post::factory()->create(['user_id' => $author->id]);
+        $stranger = User::factory()->create();
+        $admin = User::factory()->admin()->create();
+
+        $this->assertFalse(Gate::forUser(null)->allows('view', $post));
+        $this->assertFalse(Gate::forUser($stranger)->allows('view', $post));
+        $this->assertFalse(Gate::forUser($author)->allows('view', $post));
+        $this->assertTrue(Gate::forUser($admin)->allows('view', $post));
+    }
+
     public function test_only_the_owner_or_admin_can_delete_a_post(): void
     {
         $author = User::factory()->create();

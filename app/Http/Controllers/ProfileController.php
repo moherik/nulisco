@@ -9,6 +9,7 @@ use App\Models\Like;
 use App\Models\Post;
 use App\Models\User;
 use App\Support\ScrollPayload;
+use App\Support\Seo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -64,6 +65,7 @@ class ProfileController extends Controller
                 fn (): array => $packed['payload'],
                 metadata: fn (): ScrollMetadata => $packed['metadata'],
             ),
+            'seo' => $tab === 'likes' ? Seo::noindex() : Seo::forProfile($user),
         ]);
     }
 
@@ -103,12 +105,18 @@ class ProfileController extends Controller
     {
         $viewer = $request->user();
 
+        $relations = ['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'quotedPost.tags', 'tags'];
+
+        if ($tab === 'replies') {
+            $relations[] = 'parent.author';
+        }
+
         $query = Post::query()
             ->published()
             ->visibleTo($viewer)
             ->where('user_id', $user->id)
             ->recent()
-            ->with(['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'tags'])
+            ->with($relations)
             ->withViewerState($viewer);
 
         if ($tab === 'replies') {
@@ -145,7 +153,7 @@ class ProfileController extends Controller
                 ->topLevel())
             ->with(['post' => function ($query) use ($viewer): void {
                 $query->withViewerState($viewer)
-                    ->with(['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'tags']);
+                    ->with(['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'quotedPost.tags', 'tags']);
             }])
             ->orderByDesc('created_at')
             ->orderByDesc('id')

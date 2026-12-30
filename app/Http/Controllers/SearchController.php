@@ -107,6 +107,28 @@ class SearchController extends Controller
         }
 
         $pattern = LikePattern::contains($q);
+        $needle = mb_strtolower($q);
+        $prefix = mb_strtolower(LikePattern::startsWith($q));
+        $contains = mb_strtolower($pattern);
+
+        // Ranking expression is inlined (no bindings) so cursor pagination can
+        // safely re-use it inside the cursor WHERE clause.
+        $quote = fn (string $value): string => Post::query()
+            ->getConnection()
+            ->getQueryGrammar()
+            ->quoteString($value);
+
+        $rankExpression = sprintf(
+            "(CASE
+                WHEN LOWER(posts.title) = %s THEN 4
+                WHEN LOWER(posts.title) LIKE %s ESCAPE '!' THEN 3
+                WHEN LOWER(posts.title) LIKE %s ESCAPE '!' THEN 2
+                ELSE 1
+            END)",
+            $quote($needle),
+            $quote($prefix),
+            $quote($contains),
+        );
 
         $paginator = Post::query()
             ->published()
@@ -116,8 +138,15 @@ class SearchController extends Controller
                 $query->whereRaw("title LIKE ? ESCAPE '!'", [$pattern])
                     ->orWhereRaw("body LIKE ? ESCAPE '!'", [$pattern]);
             })
-            ->recent()
-            ->with(['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'tags'])
+            ->select('posts.*')
+            ->selectRaw("{$rankExpression} AS search_rank")
+            ->orderByDesc('search_rank')
+            ->orderByDesc('hot_score')
+            ->orderByDesc('likes_count')
+            ->orderByDesc('replies_count')
+            ->orderByDesc('created_at')
+            ->orderByDesc('posts.id')
+            ->with(['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'quotedPost.tags', 'tags'])
             ->withViewerState($viewer)
             ->cursorPaginate($perPage)
             ->withQueryString();

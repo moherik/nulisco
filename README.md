@@ -1,59 +1,145 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Nulisco
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Nulisco adalah platform social blogging berbahasa Indonesia: pengguna bisa menulis cerita pendek maupun artikel panjang, lalu berdiskusi lewat balasan, kutipan, dan repost. Aplikasi dibangun dengan Laravel 12, Inertia v3, Vue 3, dan Tailwind CSS 4, plus panel admin Filament di `/admin`.
 
-## About Laravel
+## Fitur utama
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Feed & jelajah** — feed publik, feed pengikut, dan halaman jelajah dengan cache discovery.
+- **Postingan** — artikel berjudul atau cerita pendek, editor dengan unggah gambar, kutipan, repost, serta balasan bertingkat.
+- **Interaksi** — like, bookmark, follow, notifikasi, dan tag.
+- **Pencarian** — pencarian postingan dan pengguna berbasis peringkat relevansi dengan cursor pagination.
+- **Privasi & moderasi** — visibilitas postingan (publik, pengikut saja, tersembunyi), laporan pelanggaran, dan akun suspended.
+- **Profil** — avatar, bio, tab postingan/balasan/media/suka, serta daftar pengikut.
+- **Hot score** — penilaian popularitas postingan dihitung berkala lewat job antrean.
+- **Panel admin** — moderasi postingan, laporan, tag, dan pengguna melalui Filament (`/admin`).
+- **SEO** — metadata dinamis (title, description, canonical, Open Graph, Twitter Card) per halaman lewat `App\Support\Seo` dan komponen `SeoHead.vue`; halaman privat, pencarian, dan autentikasi ditandai `noindex`.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Teknologi
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Lapisan | Teknologi |
+| --- | --- |
+| Backend | Laravel 12 (PHP 8.2+), SQLite (default) / MySQL |
+| Frontend | Inertia v3, Vue 3 `<script setup>`, Tailwind CSS 4, Vite 7 |
+| Routing JS | Ziggy (`useRoute`) |
+| Admin | Filament v4 di `/admin` |
+| Media | Intervention Image, disk `public` |
+| Antrean & cache | driver `database` |
+| Test | PHPUnit 11 (in-memory SQLite) |
 
-## Learning Laravel
+## Kebutuhan
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+- PHP **8.2** atau lebih baru (pengembangan lokal memakai PHP 8.4) dengan ekstensi `intl`, `gd`, `mbstring`, `openssl`, `fileinfo`, dan `pdo_sqlite` (atau `pdo_mysql`).
+- Composer 2.
+- Node.js 20+ dan npm.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Instalasi
 
-## Laravel Sponsors
+```bash
+git clone <repo-url> nulisco && cd nulisco
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+composer install
+cp .env.example .env
+php artisan key:generate
 
-### Premium Partners
+# SQLite (default): buat file database bila belum ada
+touch database/database.sqlite
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+php artisan migrate --seed
+php artisan storage:link
 
-## Contributing
+npm install
+npm run build   # atau `npm run dev` untuk pengembangan
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Jalankan server lokal:
 
-## Code of Conduct
+```bash
+composer run dev
+# atau terpisah:
+php artisan serve
+npm run dev
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Jika tidak memakai `composer run dev`, aktifkan juga antrean dan penjadwal (lihat bagian di bawah) agar job latar belakang berjalan.
 
-## Security Vulnerabilities
+## Akun demo
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+`php artisan migrate --seed` membuat data awal, termasuk dua akun berikut:
 
-## License
+| Peran | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@nulisco.test` | `admin12345` |
+| Pengguna biasa | `test@example.com` | `password` |
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Akun admin bisa mengakses panel `/admin`.
+
+## Pengujian
+
+```bash
+php artisan test
+```
+
+Test berjalan di SQLite in-memory (`phpunit.xml`) dengan `RefreshDatabase`. Untuk memeriksa format kode:
+
+```bash
+vendor/bin/pint --test
+```
+
+## Antrean, penjadwal, dan command maintenance
+
+Antrean memakai driver `database` (`QUEUE_CONNECTION=database`), jadi worker perlu dijalankan:
+
+```bash
+php artisan queue:work
+```
+
+Penjadwal Laravel menjalankan:
+
+- `UpdateHotScores` setiap 5 menit.
+- `posts:recount` setiap hari pukul 03:00.
+- `media:cleanup` setiap hari pukul 03:30.
+
+Tambahkan cron berikut di server:
+
+```cron
+* * * * * cd /path/to/nulisco && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Command maintenance bisa dijalankan manual dan keduanya mendukung `--dry-run`:
+
+```bash
+php artisan posts:recount --dry-run   # laporkan selisih counter tanpa mengubah data
+php artisan posts:recount             # hitung ulang counter pengguna, postingan, dan tag
+
+php artisan media:cleanup --dry-run   # tampilkan file yatim tanpa menghapus
+php artisan media:cleanup             # hapus file media yang tidak lagi direferensikan
+```
+
+## SEO
+
+- Metadata default dibagikan sebagai shared prop `seo` (`App\Http\Middleware\HandleInertiaRequests`) dan dihasilkan oleh `App\Support\Seo`.
+- Halaman postingan (`Seo::forPost`), profil (`Seo::forProfile`), dan tag (`Seo::forTag`) memiliki metadata khusus.
+- Halaman privat, pencarian, autentikasi, serta tab suka (`?tab=likes`) ditandai `noindex,follow`.
+- Komponen `resources/js/Components/Seo/SeoHead.vue` dipakai oleh `AppLayout`, `WriterLayout`, dan halaman Auth untuk menyetel `<title>`, description, canonical, Open Graph, dan Twitter Card.
+- Meta dasar di `resources/views/app.blade.php` memakai atribut `data-inertia` dengan `head-key` yang sama agar tag statis digantikan (bukan diduplikasi) oleh komponen Vue.
+- Konfigurasi ada di `config/nulisco.php` (`seo.site_name`, `seo.description`, `seo.image`, `seo.locale`).
+
+## SSR (opsional)
+
+Konfigurasi SSR Inertia tersedia di `config/inertia.php` dengan runtime Node. Untuk mengaktifkan, build bundle SSR lalu arahkan konfigurasi ke `bootstrap/ssr/ssr.js`:
+
+```bash
+npm run build:ssr
+```
+
+## Panel admin
+
+Panel Filament tersedia di `/admin` untuk pengguna dengan peran admin. Sumber daya: Postingan, Laporan, Tag, dan Pengguna.
+
+## Dokumentasi
+
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — rencana dan catatan implementasi fase 0 sampai 5.
+
+## Lisensi
+
+Proyek ini menggunakan lisensi MIT.

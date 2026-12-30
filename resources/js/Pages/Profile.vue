@@ -80,6 +80,21 @@ const tabs = computed(() => {
     }));
 });
 
+const parentPreview = (parent) => parent.excerpt || parent.body || 'Postingan';
+
+const parentHref = (parent) =>
+    parent.url ?? route('posts.show', parent.id);
+
+const parentAuthorHref = (parent) => {
+    const username = parent.author?.username;
+
+    if (!username || !route.has('profile.show')) {
+        return null;
+    }
+
+    return route('profile.show', { username });
+};
+
 const followersHref = computed(() =>
     route.has('profile.followers')
         ? route('profile.followers', { username: props.profile.username })
@@ -240,7 +255,33 @@ const emptyState = computed(() => {
             class="divide-y divide-zinc-200"
         >
             <template #default>
-                <PostCard v-for="post in items" :key="post.id" :post="post" />
+                <div v-for="post in items" :key="post.id">
+                    <div
+                        v-if="tab === 'replies' && post.parent"
+                        class="flex items-center gap-1.5 px-4 pt-3 text-xs text-zinc-500"
+                    >
+                        <Icon name="message" :size="13" class="shrink-0" />
+                        <span class="shrink-0">Membalas</span>
+                        <Link
+                            v-if="parentAuthorHref(post.parent)"
+                            :href="parentAuthorHref(post.parent)"
+                            class="shrink-0 font-semibold text-zinc-700 hover:underline"
+                        >
+                            {{ post.parent.author?.name }}
+                        </Link>
+                        <span v-else class="shrink-0 font-semibold text-zinc-700">
+                            {{ post.parent.author?.name ?? 'Pengguna' }}
+                        </span>
+                        <Link
+                            :href="parentHref(post.parent)"
+                            class="min-w-0 flex-1 truncate hover:underline"
+                        >
+                            {{ parentPreview(post.parent) }}
+                        </Link>
+                    </div>
+
+                    <PostCard :post="post" />
+                </div>
             </template>
 
             <template #next="{ loading }">

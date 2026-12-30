@@ -2,11 +2,8 @@
 
 namespace App\Http\Middleware;
 
-use App\Http\Resources\UserSummaryResource;
-use App\Models\Category;
-use App\Models\User;
-use App\Services\Discovery\TrendingTags;
-use App\Services\Discovery\WhoToFollow;
+use App\Support\DiscoveryCache;
+use App\Support\Seo;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
@@ -59,22 +56,10 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'unreadNotificationsCount' => fn () => $user ? $user->unreadNotifications()->count() : 0,
-            'categories' => fn () => Category::query()
-                ->orderBy('name')
-                ->get(['id', 'slug', 'name'])
-                ->map(fn (Category $category): array => [
-                    'id' => $category->id,
-                    'slug' => $category->slug,
-                    'name' => $category->name,
-                ])
-                ->values()
-                ->all(),
-            'trends' => fn () => app(TrendingTags::class)->top(),
-            'suggestedUsers' => fn () => app(WhoToFollow::class)
-                ->forUser($user)
-                ->map(fn (User $suggestion): array => UserSummaryResource::make($suggestion)->resolve($request))
-                ->values()
-                ->all(),
+            'categories' => fn () => app(DiscoveryCache::class)->categories(),
+            'trends' => fn () => app(DiscoveryCache::class)->trends(),
+            'suggestedUsers' => fn () => app(DiscoveryCache::class)->suggestions($user, $request),
+            'seo' => fn () => Seo::defaults($request),
             'config' => fn () => [
                 'app_name' => config('app.name'),
                 'posts' => config('nulisco.posts'),

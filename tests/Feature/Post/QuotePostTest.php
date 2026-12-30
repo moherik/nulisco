@@ -3,6 +3,7 @@
 namespace Tests\Feature\Post;
 
 use App\Models\Post;
+use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -114,6 +115,36 @@ class QuotePostTest extends TestCase
                 ->where('post.quoted_post.id', $original->id)
                 ->where('post.quoted_post.body', 'Postingan asli')
                 ->where('post.quoted_post.author.name', 'Budi')
+            );
+    }
+
+    public function test_quoted_post_includes_its_tags(): void
+    {
+        $quoter = User::factory()->create();
+        $original = Post::factory()->create(['body' => 'Postingan bertag']);
+        $tag = Tag::create(['slug' => 'laravel', 'name' => 'Laravel', 'posts_count' => 1]);
+        $original->tags()->attach($tag);
+
+        $this->actingAs($quoter)
+            ->post(route('posts.store'), [
+                'title' => 'Kutipan bertag',
+                'body' => 'Kutipan bertag.',
+                'quoted_post_id' => $original->id,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $quote = Post::query()->where('user_id', $quoter->id)->firstOrFail();
+
+        $this->actingAs($quoter)
+            ->withoutVite()
+            ->get(route('posts.show', $quote->id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('post.quoted_post.id', $original->id)
+                ->has('post.quoted_post.tags', 1)
+                ->where('post.quoted_post.tags.0.slug', 'laravel')
+                ->where('post.quoted_post.tags.0.name', 'Laravel')
             );
     }
 

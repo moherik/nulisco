@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Models\Post;
 use App\Models\PostMedia;
 use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -58,6 +59,7 @@ class PostResource extends JsonResource
                 : [],
             'parent_id' => $post->parent_id,
             'root_id' => $post->root_id,
+            'parent' => $this->parentData($post, $viewer),
             'tags' => $post->relationLoaded('tags')
                 ? $post->tags->map(fn (Tag $tag): array => [
                     'id' => $tag->id,
@@ -65,7 +67,7 @@ class PostResource extends JsonResource
                     'name' => $tag->name,
                 ])->values()->all()
                 : [],
-            'quoted_post' => $this->quotedPostData($post),
+            'quoted_post' => $this->quotedPostData($post, $viewer),
             'counts' => [
                 'likes' => $post->likes_count,
                 'replies' => $post->replies_count,
@@ -89,7 +91,7 @@ class PostResource extends JsonResource
      *
      * @return array<string, mixed>|null
      */
-    protected function quotedPostData(Post $post): ?array
+    protected function quotedPostData(Post $post, ?User $viewer = null): ?array
     {
         if (! $post->relationLoaded('quotedPost') || $post->quotedPost === null) {
             return null;
@@ -97,6 +99,10 @@ class PostResource extends JsonResource
 
         $quoted = $post->quotedPost;
         $author = $quoted->author;
+
+        if ($author?->isSuspended() && ! ($viewer?->isAdmin() ?? false)) {
+            return null;
+        }
 
         return [
             'id' => $quoted->id,
@@ -127,6 +133,47 @@ class PostResource extends JsonResource
                     'height' => $media->height,
                 ])->values()->all()
                 : [],
+            'tags' => $quoted->relationLoaded('tags')
+                ? $quoted->tags->map(fn (Tag $tag): array => [
+                    'id' => $tag->id,
+                    'slug' => $tag->slug,
+                    'name' => $tag->name,
+                ])->values()->all()
+                : [],
+        ];
+    }
+
+    /**
+     * Build the shallow representation of the post this entry replies to.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function parentData(Post $post, ?User $viewer = null): ?array
+    {
+        if (! $post->relationLoaded('parent') || $post->parent === null) {
+            return null;
+        }
+
+        $parent = $post->parent;
+        $author = $parent->relationLoaded('author') ? $parent->author : null;
+
+        if ($author?->isSuspended() && ! ($viewer?->isAdmin() ?? false)) {
+            return null;
+        }
+
+        return [
+            'id' => $parent->id,
+            'url' => route('posts.show', ['post' => $parent->slug ?? $parent->id], false),
+            'title' => $parent->title,
+            'excerpt' => $parent->excerpt,
+            'body' => $parent->body,
+            'created_at' => $parent->created_at?->toIso8601String(),
+            'author' => $author ? [
+                'id' => $author->id,
+                'name' => $author->name,
+                'username' => $author->username,
+                'avatar_url' => $author->avatar_url,
+            ] : null,
         ];
     }
 

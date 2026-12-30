@@ -281,6 +281,10 @@ class Post extends Model
             return;
         }
 
+        $query->whereHas('author', function (Builder $query): void {
+            $query->whereNull('suspended_at');
+        });
+
         $query->where(function (Builder $query) use ($viewer) {
             $query->where('visibility', PostVisibility::Public->value);
 

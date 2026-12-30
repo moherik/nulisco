@@ -23,6 +23,10 @@ class PostPolicy
             return true;
         }
 
+        if ($post->author?->isSuspended()) {
+            return false;
+        }
+
         if ($post->status !== PostStatus::Published) {
             return $user !== null && $post->user_id === $user->id;
         }

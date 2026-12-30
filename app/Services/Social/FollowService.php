@@ -5,11 +5,14 @@ namespace App\Services\Social;
 use App\Models\Follow;
 use App\Models\User;
 use App\Notifications\UserFollowed;
+use App\Support\DiscoveryCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class FollowService
 {
+    public function __construct(protected DiscoveryCache $discovery) {}
+
     /**
      * @return array{active: bool, followers_count: int}
      */
@@ -37,6 +40,7 @@ class FollowService
         });
 
         if ($created) {
+            $this->discovery->flush('suggestions');
             $target->notify(new UserFollowed($follower));
         }
 
@@ -51,7 +55,7 @@ class FollowService
      */
     public function unfollow(User $follower, User $target): array
     {
-        DB::transaction(function () use ($follower, $target): void {
+        $deleted = DB::transaction(function () use ($follower, $target): int {
             $deleted = Follow::query()
                 ->where('follower_id', $follower->id)
                 ->where('following_id', $target->id)
@@ -66,7 +70,13 @@ class FollowService
                     ->where('followers_count', '>', 0)
                     ->decrement('followers_count');
             }
+
+            return $deleted;
         });
+
+        if ($deleted > 0) {
+            $this->discovery->flush('suggestions');
+        }
 
         return [
             'active' => false,

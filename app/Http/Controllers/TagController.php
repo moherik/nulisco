@@ -6,6 +6,7 @@ use App\Http\Resources\PostResource;
 use App\Models\Post;
 use App\Models\Tag;
 use App\Support\ScrollPayload;
+use App\Support\Seo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -30,7 +31,7 @@ class TagController extends Controller
             ->topLevel()
             ->whereHas('tags', fn (Builder $query) => $query->whereKey($tag->id))
             ->recent()
-            ->with(['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'tags'])
+            ->with(['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'quotedPost.tags', 'tags'])
             ->withViewerState($viewer)
             ->cursorPaginate($perPage)
             ->withQueryString();
@@ -51,6 +52,7 @@ class TagController extends Controller
                 fn (): array => $packed['payload'],
                 metadata: fn (): ScrollMetadata => $packed['metadata'],
             ),
+            'seo' => Seo::forTag($tag),
         ]);
     }
 }

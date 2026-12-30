@@ -1,5 +1,6 @@
 <script setup>
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Link, useForm } from '@inertiajs/vue3';
+import SeoHead from '@/Components/Seo/SeoHead.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import TextInput from '@/Components/Ui/TextInput.vue';
 import PrimaryButton from '@/Components/Ui/PrimaryButton.vue';
@@ -18,7 +19,7 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Lupa Password" />
+        <SeoHead title="Lupa Password" />
 
         <div class="mb-6 space-y-1">
             <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">Lupa password?</h1>

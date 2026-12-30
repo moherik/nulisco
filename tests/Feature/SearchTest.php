@@ -164,4 +164,105 @@ class SearchTest extends TestCase
                 ->where('posts.data.0.tags.0.name', 'Laravel')
             );
     }
+
+    public function test_search_ranks_title_matches_above_body_matches(): void
+    {
+        $bodyOnly = Post::factory()->create([
+            'title' => null,
+            'body' => 'Belajar laravel dari nol setiap hari',
+            'created_at' => now()->subHour(),
+        ]);
+        $titleContains = Post::factory()->create([
+            'title' => 'Belajar Laravel dari Nol',
+            'body' => 'Isi artikel',
+            'created_at' => now()->subHours(2),
+        ]);
+        $titlePrefix = Post::factory()->create([
+            'title' => 'Laravel untuk Pemula',
+            'body' => 'Isi artikel',
+            'created_at' => now()->subHours(3),
+        ]);
+        $titleExact = Post::factory()->create([
+            'title' => 'Laravel',
+            'body' => 'Isi artikel',
+            'created_at' => now()->subHours(4),
+        ]);
+
+        $this->withoutVite()
+            ->get(route('search.index', ['q' => 'laravel']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('posts.data', 4)
+                ->where('posts.data.0.id', $titleExact->id)
+                ->where('posts.data.1.id', $titlePrefix->id)
+                ->where('posts.data.2.id', $titleContains->id)
+                ->where('posts.data.3.id', $bodyOnly->id)
+            );
+    }
+
+    public function test_search_breaks_relevance_ties_with_engagement_then_recency(): void
+    {
+        $older = Post::factory()->create([
+            'title' => null,
+            'body' => 'Cerita menarik tentang kopi',
+            'hot_score' => 0,
+            'created_at' => now()->subDays(2),
+        ]);
+        $newer = Post::factory()->create([
+            'title' => null,
+            'body' => 'Cerita menarik tentang teh',
+            'hot_score' => 0,
+            'created_at' => now()->subHour(),
+        ]);
+        $popular = Post::factory()->create([
+            'title' => null,
+            'body' => 'Cerita menarik tentang cokelat',
+            'hot_score' => 12.5,
+            'created_at' => now()->subDays(5),
+        ]);
+
+        $this->withoutVite()
+            ->get(route('search.index', ['q' => 'menarik']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('posts.data', 3)
+                ->where('posts.data.0.id', $popular->id)
+                ->where('posts.data.1.id', $newer->id)
+                ->where('posts.data.2.id', $older->id)
+            );
+    }
+
+    public function test_search_results_paginate_with_cursors_when_ranked(): void
+    {
+        config(['nulisco.posts.feed_page_size' => 2]);
+
+        Post::factory()->create(['title' => 'Laravel', 'body' => 'Pertama']);
+        Post::factory()->create(['title' => 'Laravel Dasar', 'body' => 'Kedua']);
+        Post::factory()->create(['title' => 'Belajar Laravel', 'body' => 'Ketiga']);
+
+        $captured = (object) ['cursor' => null];
+
+        $this->withoutVite()
+            ->get(route('search.index', ['q' => 'laravel']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('posts.data', 2)
+                ->where('posts.data.0.title', 'Laravel')
+                ->where('posts.data.1.title', 'Laravel Dasar')
+                ->where('posts.next_cursor', function ($cursor) use ($captured): bool {
+                    $captured->cursor = $cursor;
+
+                    return is_string($cursor) && $cursor !== '';
+                })
+            );
+
+        $this->withoutVite()
+            ->get(route('search.index', ['q' => 'laravel', 'cursor' => urlencode((string) $captured->cursor)]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('posts.data', 1)
+                ->where('posts.data.0.title', 'Belajar Laravel')
+                ->where('posts.next_cursor', null)
+            );
+    }
 }

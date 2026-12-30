@@ -24,6 +24,8 @@ class TrendingTags
         $rows = DB::table('post_tag')
             ->join('posts', 'posts.id', '=', 'post_tag.post_id')
             ->join('tags', 'tags.id', '=', 'post_tag.tag_id')
+            ->join('users', 'users.id', '=', 'posts.user_id')
+            ->whereNull('users.suspended_at')
             ->whereNull('posts.deleted_at')
             ->whereNull('posts.parent_id')
             ->where('posts.status', PostStatus::Published->value)
@@ -39,6 +41,15 @@ class TrendingTags
         if ($rows->isEmpty()) {
             $rows = Tag::query()
                 ->where('posts_count', '>', 0)
+                ->whereExists(function ($sub): void {
+                    $sub->selectRaw('1')
+                        ->from('post_tag')
+                        ->join('posts', 'posts.id', '=', 'post_tag.post_id')
+                        ->join('users', 'users.id', '=', 'posts.user_id')
+                        ->whereColumn('post_tag.tag_id', 'tags.id')
+                        ->whereNull('posts.deleted_at')
+                        ->whereNull('users.suspended_at');
+                })
                 ->orderByDesc('posts_count')
                 ->orderBy('name')
                 ->limit($limit)

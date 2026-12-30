@@ -80,9 +80,11 @@ class MediaService
     }
 
     /**
+     * Extract inline image paths embedded in a Markdown body.
+     *
      * @return array<int, string>
      */
-    protected function inlinePaths(?string $body): array
+    public function inlinePaths(?string $body): array
     {
         if ($body === null || $body === '' || ! str_contains($body, 'posts/inline/')) {
             return [];

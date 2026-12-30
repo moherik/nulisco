@@ -41,6 +41,7 @@ return [
         ],
         'gravity' => 1.5,
         'base_hours' => 2,
+        'hot_window_days' => 7,
     ],
 
     /*
@@ -66,6 +67,21 @@ return [
         'trends_limit' => 5,
         'trends_window_days' => 7,
         'suggestions_limit' => 3,
+        'cache_ttl' => [
+            'trends' => 600,
+            'suggestions' => 600,
+            'categories' => 3600,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Media Maintenance
+    |--------------------------------------------------------------------------
+    */
+
+    'media' => [
+        'cleanup_min_age_minutes' => 60,
     ],
 
     /*
@@ -90,6 +106,23 @@ return [
     'reports' => [
         'details_max_chars' => 500,
         'rate_limit_per_minute' => 10,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | SEO
+    |--------------------------------------------------------------------------
+    |
+    | Default metadata used by App\Support\Seo. The og:locale reflects the
+    | Indonesian UI regardless of the application locale.
+    |
+    */
+
+    'seo' => [
+        'site_name' => env('APP_NAME', 'Nulisco'),
+        'description' => 'Nulisco adalah platform social blogging untuk menulis cerita pendek dan artikel, lalu berdiskusi lewat balasan, kutipan, dan repost.',
+        'image' => env('NULISCO_SEO_IMAGE'),
+        'locale' => 'id_ID',
     ],
 
     /*

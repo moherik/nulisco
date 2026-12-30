@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Link, useForm, usePage } from '@inertiajs/vue3';
+import SeoHead from '@/Components/Seo/SeoHead.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import PrimaryButton from '@/Components/Ui/PrimaryButton.vue';
 import { useRoute } from '@/Composables/useRoute';
@@ -19,7 +20,7 @@ const resend = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Verifikasi Email" />
+        <SeoHead title="Verifikasi Email" />
 
         <div class="mb-6 space-y-1">
             <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">Verifikasi email Anda</h1>

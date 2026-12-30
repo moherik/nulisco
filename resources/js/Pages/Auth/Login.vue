@@ -1,5 +1,6 @@
 <script setup>
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Link, useForm } from '@inertiajs/vue3';
+import SeoHead from '@/Components/Seo/SeoHead.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
 import SocialButtons from '@/Components/Auth/SocialButtons.vue';
 import TextInput from '@/Components/Ui/TextInput.vue';
@@ -23,7 +24,7 @@ const submit = () => {
 
 <template>
     <GuestLayout>
-        <Head title="Masuk" />
+        <SeoHead title="Masuk" />
 
         <div class="mb-6 space-y-1">
             <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">Selamat datang kembali</h1>

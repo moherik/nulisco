@@ -1,5 +1,5 @@
 <script setup>
-import { Head } from '@inertiajs/vue3';
+import SeoHead from '@/Components/Seo/SeoHead.vue';
 
 defineProps({
     title: { type: String, default: '' },
@@ -7,7 +7,7 @@ defineProps({
 </script>
 
 <template>
-    <Head :title="title" />
+    <SeoHead :title="title" />
 
     <!-- Full-screen floating modal: no sidebar, no right panel -->
     <div

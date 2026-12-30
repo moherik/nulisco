@@ -9,6 +9,7 @@ use App\Http\Resources\PostResource;
 use App\Models\Post;
 use App\Services\Posts\MediaService;
 use App\Services\Posts\PostService;
+use App\Support\Seo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ class PostController extends Controller
         abort_unless(Gate::allows('view', $post), 404);
 
         $viewer = $request->user();
-        $relations = ['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'tags'];
+        $relations = ['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'quotedPost.tags', 'tags'];
 
         $root = $post;
 
@@ -67,6 +68,7 @@ class PostController extends Controller
             'focus_id' => $post->id,
             'replies' => $this->buildTree($replies, $root->id, $request),
             'can_reply' => $request->user()?->can('create', Post::class) ?? false,
+            'seo' => Seo::forPost($root),
         ]);
     }
 

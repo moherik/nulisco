@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+import SeoHead from '@/Components/Seo/SeoHead.vue';
 import Icon from '@/Components/Ui/Icon.vue';
 import Avatar from '@/Components/Ui/Avatar.vue';
 import BrandMark from '@/Components/Ui/BrandMark.vue';
@@ -80,7 +81,7 @@ const settingsHref = computed(() => resolveHref('settings.profile.edit', undefin
 </script>
 
 <template>
-    <Head :title="title" />
+    <SeoHead :title="title" />
 
     <div class="min-h-screen bg-zinc-50 text-zinc-900">
         <div class="mx-auto flex w-full max-w-[1260px]">

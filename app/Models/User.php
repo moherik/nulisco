@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\DiscoveryCache;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -70,6 +71,19 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
             'following_count' => 'integer',
             'posts_count' => 'integer',
         ];
+    }
+
+    /**
+     * Suspending or reinstating an account changes who may appear in
+     * discovery surfaces, so the cached discovery groups are invalidated.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('suspended_at')) {
+                app(DiscoveryCache::class)->flush('trends', 'suggestions');
+            }
+        });
     }
 
     /**

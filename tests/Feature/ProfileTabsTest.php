@@ -130,4 +130,35 @@ class ProfileTabsTest extends TestCase
                 ->where('posts.data.0.id', $post->id)
             );
     }
+
+    public function test_replies_tab_includes_the_parent_context(): void
+    {
+        $author = User::factory()->create(['username' => 'penulis']);
+        $other = User::factory()->create(['name' => 'Budi', 'username' => 'budi']);
+
+        $root = Post::factory()->create([
+            'user_id' => $other->id,
+            'body' => 'Postingan induk',
+        ]);
+        $reply = Post::factory()->reply($root)->create(['user_id' => $author->id]);
+
+        $this->withoutVite()
+            ->get(route('profile.show', ['username' => 'penulis', 'tab' => 'replies']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('posts.data', 1)
+                ->where('posts.data.0.id', $reply->id)
+                ->where('posts.data.0.parent.id', $root->id)
+                ->where('posts.data.0.parent.body', 'Postingan induk')
+                ->where('posts.data.0.parent.author.username', 'budi')
+                ->where('posts.data.0.parent.author.name', 'Budi')
+            );
+
+        $this->withoutVite()
+            ->get(route('profile.show', ['username' => 'penulis']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('posts.data', 0)
+            );
+    }
 }
