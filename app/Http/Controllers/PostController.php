@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PostStatus;
 use App\Http\Requests\Post\StorePostImageRequest;
 use App\Http\Requests\Post\StorePostRequest;
 use App\Http\Requests\Post\UpdatePostRequest;
@@ -34,7 +35,7 @@ class PostController extends Controller
         abort_unless(Gate::allows('view', $post), 404);
 
         $viewer = $request->user();
-        $relations = ['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'quotedPost.tags', 'tags'];
+        $relations = ['author', 'media', 'category', 'quotedPost.author', 'quotedPost.media', 'quotedPost.category', 'quotedPost.tags', 'tags', 'latestModerationEvent.actor'];
 
         $root = $post;
 
@@ -63,12 +64,19 @@ class PostController extends Controller
             ->orderBy('id')
             ->get();
 
+        $isPublished = $root->status === PostStatus::Published;
+
         return Inertia::render('PostShow', [
             'post' => PostResource::make($root)->resolve($request),
             'focus_id' => $post->id,
             'replies' => $this->buildTree($replies, $root->id, $request),
-            'can_reply' => $request->user()?->can('create', Post::class) ?? false,
-            'seo' => Seo::forPost($root),
+            'can_reply' => $isPublished && ($request->user()?->can('create', Post::class) ?? false),
+            'seo' => $isPublished
+                ? Seo::forPost($root)
+                : Seo::noindex([
+                    'title' => $root->title ?: 'Pratinjau artikel',
+                    'description' => 'Pratinjau artikel '.($root->author?->name ?? 'pengguna').'.',
+                ]),
         ]);
     }
 
@@ -98,7 +106,7 @@ class PostController extends Controller
                 ->with(['author', 'media', 'category'])
                 ->find($quoteId);
 
-            if ($quoted !== null && Gate::allows('view', $quoted)) {
+            if ($quoted !== null && Gate::allows('view', $quoted) && Gate::allows('interact', $quoted)) {
                 $quotedPost = PostResource::make($quoted)->resolve($request);
             }
         }
@@ -119,16 +127,17 @@ class PostController extends Controller
 
         if (! empty($data['parent_id'])) {
             $parent = Post::findOrFail($data['parent_id']);
-            abort_unless(Gate::allows('view', $parent), 404);
+            abort_unless(Gate::allows('view', $parent) && Gate::allows('interact', $parent), 404);
         }
 
         if (! empty($data['quoted_post_id'])) {
             $quoted = Post::find($data['quoted_post_id']);
             abort_if($quoted === null, 404);
-            abort_unless(Gate::allows('view', $quoted), 404);
+            abort_unless(Gate::allows('view', $quoted) && Gate::allows('interact', $quoted), 404);
         }
 
         $cover = $request->file('cover');
+        $intent = (string) ($data['intent'] ?? 'publish');
 
         $post = $this->posts->create(
             $request->user(),
@@ -136,6 +145,7 @@ class PostController extends Controller
             array_values(array_filter((array) $request->file('media', []))),
             $parent,
             $cover instanceof UploadedFile ? $cover : null,
+            $intent,
         );
 
         if ($parent !== null) {
@@ -144,9 +154,15 @@ class PostController extends Controller
                 ->with('success', 'Balasan terkirim.');
         }
 
+        if ($intent === 'draft') {
+            return redirect()
+                ->route('posts.edit', $post->id)
+                ->with('success', 'Draft berhasil disimpan.');
+        }
+
         return redirect()
             ->route('posts.show', $post->slug ?? $post->id)
-            ->with('success', 'Artikel berhasil diterbitkan.');
+            ->with('success', 'Artikel dikirim ke antrean moderasi dan akan tampil setelah disetujui.');
     }
 
     /**
@@ -156,7 +172,7 @@ class PostController extends Controller
     {
         abort_unless($request->user()?->can('update', $post) ?? false, 403);
 
-        $post->loadMissing(['author', 'media', 'category', 'tags']);
+        $post->loadMissing(['author', 'media', 'category', 'tags', 'latestModerationEvent.actor']);
 
         return Inertia::render('PostEdit', [
             'post' => PostResource::make($post)->resolve($request),
@@ -171,6 +187,7 @@ class PostController extends Controller
         $data = $request->validated();
 
         $cover = $request->file('cover');
+        $intent = (string) ($data['intent'] ?? 'publish');
 
         $post = $this->posts->update(
             $post,
@@ -179,7 +196,26 @@ class PostController extends Controller
             array_values(array_map('intval', (array) ($data['remove_media'] ?? []))),
             $cover instanceof UploadedFile ? $cover : null,
             (bool) ($data['remove_cover'] ?? false),
+            $intent,
         );
+
+        if (! $post->isReply() && $intent === 'draft') {
+            return redirect()
+                ->route('posts.edit', $post->id)
+                ->with('success', 'Draft berhasil disimpan.');
+        }
+
+        if (! $post->isReply() && $post->status === PostStatus::Hidden) {
+            return redirect()
+                ->route('posts.show', $post->slug ?? $post->id)
+                ->with('success', 'Perubahan disimpan. Artikel masih disembunyikan.');
+        }
+
+        if (! $post->isReply()) {
+            return redirect()
+                ->route('posts.show', $post->slug ?? $post->id)
+                ->with('success', 'Perubahan disimpan dan diajukan untuk moderasi.');
+        }
 
         return redirect()
             ->route('posts.show', $post->slug ?? $post->id)
@@ -194,6 +230,7 @@ class PostController extends Controller
         abort_unless($request->user()?->can('delete', $post) ?? false, 403);
 
         $rootId = $post->root_id ?? $post->parent_id;
+        $wasPublished = $post->status === PostStatus::Published;
 
         $this->posts->delete($post);
 
@@ -201,6 +238,12 @@ class PostController extends Controller
             return redirect()
                 ->route('posts.show', $rootId)
                 ->with('success', 'Balasan berhasil dihapus.');
+        }
+
+        if (! $wasPublished) {
+            return redirect()
+                ->back()
+                ->with('success', 'Postingan berhasil dihapus.');
         }
 
         return redirect()

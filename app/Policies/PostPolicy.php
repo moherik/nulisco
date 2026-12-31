@@ -56,6 +56,22 @@ class PostPolicy
         return $user->isAdmin() || $post->user_id === $user->id;
     }
 
+    /**
+     * Only published content accepts likes, bookmarks, reposts, reports, replies, and quotes.
+     */
+    public function interact(?User $user, Post $post): bool
+    {
+        if ($post->trashed()) {
+            return false;
+        }
+
+        if ($post->author?->isSuspended()) {
+            return false;
+        }
+
+        return $post->status === PostStatus::Published;
+    }
+
     public function delete(User $user, Post $post): bool
     {
         if ($user->isSuspended()) {

@@ -5,6 +5,7 @@ namespace Tests\Feature\Post;
 use App\Models\Post;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\Moderation\PostModerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -38,6 +39,11 @@ class QuotePostTest extends TestCase
             ->first();
 
         $this->assertNotNull($quote);
+        $this->assertSame(0, $post->fresh()->quotes_count);
+
+        $admin = User::factory()->admin()->create();
+        app(PostModerationService::class)->approve($quote, $admin);
+
         $this->assertSame(1, $post->fresh()->quotes_count);
     }
 
@@ -55,6 +61,10 @@ class QuotePostTest extends TestCase
             ])
             ->assertSessionHasNoErrors()
             ->assertRedirect();
+
+        $quote = Post::query()->where('user_id', $quoter->id)->firstOrFail();
+        $admin = User::factory()->admin()->create();
+        app(PostModerationService::class)->approve($quote, $admin);
 
         $notification = $author->notifications()->first();
 
@@ -81,8 +91,20 @@ class QuotePostTest extends TestCase
             ->assertSessionHasNoErrors()
             ->assertRedirect();
 
+        $quote = Post::query()
+            ->where('user_id', $author->id)
+            ->where('quoted_post_id', $post->id)
+            ->firstOrFail();
+        $admin = User::factory()->admin()->create();
+        app(PostModerationService::class)->approve($quote, $admin);
+
         $this->assertSame(1, $post->fresh()->quotes_count);
-        $this->assertSame(0, $author->notifications()->count());
+        $this->assertSame(
+            0,
+            $author->notifications()->get()->filter(
+                fn ($notification) => ($notification->data['type'] ?? null) === 'quote',
+            )->count(),
+        );
     }
 
     public function test_quoted_post_is_included_in_the_post_resource(): void
@@ -215,6 +237,8 @@ class QuotePostTest extends TestCase
             ->assertRedirect();
 
         $quote = Post::query()->where('user_id', $quoter->id)->firstOrFail();
+        $admin = User::factory()->admin()->create();
+        app(PostModerationService::class)->approve($quote, $admin);
         $this->assertSame(1, $original->fresh()->quotes_count);
 
         $this->actingAs($quoter)

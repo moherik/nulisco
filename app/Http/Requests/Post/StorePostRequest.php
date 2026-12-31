@@ -6,6 +6,7 @@ use App\Enums\PostVisibility;
 use App\Models\Post;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StorePostRequest extends FormRequest
 {
@@ -44,6 +45,7 @@ class StorePostRequest extends FormRequest
     public function rules(): array
     {
         $isReply = $this->filled('parent_id');
+        $isDraft = ! $isReply && (string) $this->input('intent', 'publish') === 'draft';
 
         $maxBody = $isReply
             ? (int) config('nulisco.posts.max_chars', 500)
@@ -56,13 +58,20 @@ class StorePostRequest extends FormRequest
         $maxMediaSize = (int) config('nulisco.posts.max_media_size_kb', 5120);
 
         return [
+            'intent' => $isReply
+                ? ['nullable', Rule::in(['publish'])]
+                : ['nullable', Rule::in(['publish', 'draft'])],
             'title' => $isReply
                 ? ['prohibited']
-                : ['required', 'string', 'max:'.$maxTitle],
+                : ($isDraft
+                    ? ['nullable', 'string', 'max:'.$maxTitle]
+                    : ['required', 'string', 'max:'.$maxTitle]),
             'excerpt' => $isReply
                 ? ['prohibited']
                 : ['nullable', 'string', 'max:'.$maxExcerpt],
-            'body' => ['required', 'string', 'max:'.$maxBody],
+            'body' => $isDraft
+                ? ['nullable', 'string', 'max:'.$maxBody]
+                : ['required', 'string', 'max:'.$maxBody],
             'visibility' => ['nullable', Rule::in([PostVisibility::Public->value, PostVisibility::Followers->value])],
             'parent_id' => [
                 'nullable',
@@ -101,6 +110,37 @@ class StorePostRequest extends FormRequest
                 'mimes:jpg,jpeg,png,webp,gif',
                 'max:'.$maxMediaSize,
             ],
+        ];
+    }
+
+    /**
+     * Require at least a title or a body when saving a draft.
+     *
+     * @return list<callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                if ($this->filled('parent_id')) {
+                    return;
+                }
+
+                if ((string) $this->input('intent', 'publish') !== 'draft') {
+                    return;
+                }
+
+                $title = trim((string) $this->input('title', ''));
+                $body = trim((string) $this->input('body', ''));
+
+                if ($title === '' && $body === '') {
+                    $validator->errors()->add('body', 'Simpan draft memerlukan judul atau isi.');
+                }
+            },
         ];
     }
 
@@ -158,6 +198,7 @@ class StorePostRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'intent' => 'tindakan',
             'title' => 'judul',
             'excerpt' => 'deskripsi singkat',
             'body' => 'isi konten',

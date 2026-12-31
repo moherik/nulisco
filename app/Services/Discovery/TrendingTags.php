@@ -48,6 +48,8 @@ class TrendingTags
                         ->join('users', 'users.id', '=', 'posts.user_id')
                         ->whereColumn('post_tag.tag_id', 'tags.id')
                         ->whereNull('posts.deleted_at')
+                        ->whereNull('posts.parent_id')
+                        ->where('posts.status', PostStatus::Published->value)
                         ->whereNull('users.suspended_at');
                 })
                 ->orderByDesc('posts_count')

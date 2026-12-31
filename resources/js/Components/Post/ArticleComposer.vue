@@ -27,6 +27,7 @@ const maxExcerptChars = computed(() => Number(postConfig.value.excerpt_chars ?? 
 const maxArticleChars = computed(() => Number(postConfig.value.max_article_chars ?? 50000));
 
 const form = useForm({
+    intent: 'publish',
     title: props.post?.title ?? '',
     excerpt: props.post?.excerpt ?? '',
     body: props.post?.body ?? '',
@@ -35,6 +36,15 @@ const form = useForm({
     quoted_post_id: props.post?.quoted_post?.id ?? props.quotedPost?.id ?? null,
     cover_image: props.post?.cover_image ?? '',
 });
+
+const currentStatus = computed(() => props.post?.status ?? null);
+const moderationNote = computed(() => props.post?.moderation?.note ?? null);
+
+const canSaveDraft = computed(
+    () => currentStatus.value !== 'published' && currentStatus.value !== 'hidden',
+);
+
+const showReModerationWarning = computed(() => currentStatus.value === 'published');
 
 /* ---------------------------------------------------------------- Cover */
 
@@ -111,22 +121,48 @@ const cancelHref = computed(() =>
           : route('home'),
 );
 
-const canSubmit = computed(
+const hasContent = computed(
+    () => form.title.trim().length > 0 || form.body.trim().length > 0,
+);
+
+const canPublish = computed(
     () => !form.processing && form.title.trim().length > 0 && form.body.trim().length > 0,
 );
+
+const canDraft = computed(() => !form.processing && hasContent.value);
 
 const buttonLabel = computed(() => {
     if (props.submitLabel) {
         return props.submitLabel;
     }
 
-    return isEdit.value ? 'Simpan perubahan' : 'Terbitkan artikel';
+    if (!isEdit.value) {
+        return 'Ajukan publikasi';
+    }
+
+    if (currentStatus.value === 'published') {
+        return 'Simpan & ajukan moderasi';
+    }
+
+    if (currentStatus.value === 'rejected') {
+        return 'Ajukan ulang';
+    }
+
+    if (currentStatus.value === 'pending') {
+        return 'Simpan perubahan';
+    }
+
+    return 'Ajukan publikasi';
 });
 
-const submit = () => {
-    if (!canSubmit.value) {
+const submit = (intent = 'publish') => {
+    const allowed = intent === 'draft' ? canDraft.value : canPublish.value;
+
+    if (!allowed) {
         return;
     }
+
+    form.intent = intent;
 
     const callbacks = {
         forceFormData: true,
@@ -149,7 +185,7 @@ const submit = () => {
 </script>
 
 <template>
-    <form class="flex h-full min-h-0 flex-col" @submit.prevent="submit">
+    <form class="flex h-full min-h-0 flex-col" @submit.prevent="submit('publish')">
         <!-- Top bar -->
         <header
             class="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3 sm:px-6"
@@ -175,8 +211,18 @@ const submit = () => {
                     Batal
                 </Link>
                 <button
+                    v-if="canSaveDraft"
+                    type="button"
+                    :disabled="!canDraft"
+                    class="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2 text-sm font-semibold text-zinc-700 shadow-sm transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    @click="submit('draft')"
+                >
+                    <Icon name="file-text" :size="16" />
+                    Simpan draft
+                </button>
+                <button
                     type="submit"
-                    :disabled="!canSubmit"
+                    :disabled="!canPublish"
                     class="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     <span
@@ -196,6 +242,71 @@ const submit = () => {
             >
                 <!-- Main writer -->
                 <div class="min-w-0">
+                    <div
+                        v-if="currentStatus === 'rejected'"
+                        class="mb-5 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700"
+                    >
+                        <Icon name="alert-triangle" :size="17" class="mt-0.5 shrink-0" />
+                        <div>
+                            <p class="font-semibold">Artikel ditolak moderator.</p>
+                            <p v-if="moderationNote" class="mt-0.5 leading-relaxed">{{ moderationNote }}</p>
+                            <p class="mt-0.5 leading-relaxed">
+                                Perbaiki artikel lalu ajukan kembali untuk moderasi.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div
+                        v-else-if="currentStatus === 'pending'"
+                        class="mb-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800"
+                    >
+                        <Icon name="clock" :size="17" class="mt-0.5 shrink-0" />
+                        <div>
+                            <p class="font-semibold">Menunggu moderasi</p>
+                            <p class="mt-0.5 leading-relaxed">
+                                Artikel akan tampil di publik setelah disetujui moderator.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div
+                        v-else-if="showReModerationWarning"
+                        class="mb-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800"
+                    >
+                        <Icon name="clock" :size="17" class="mt-0.5 shrink-0" />
+                        <div>
+                            <p class="font-semibold">Artikel sedang terbit</p>
+                            <p class="mt-0.5 leading-relaxed">
+                                Menyimpan perubahan akan mengembalikan artikel ke antrean moderasi
+                                sebelum tampil kembali di publik.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div
+                        v-else-if="currentStatus === 'hidden'"
+                        class="mb-5 flex items-start gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm text-zinc-600"
+                    >
+                        <Icon name="ban" :size="17" class="mt-0.5 shrink-0" />
+                        <div>
+                            <p class="font-semibold">Artikel disembunyikan moderator</p>
+                            <p class="mt-0.5 leading-relaxed">
+                                Hubungi moderator untuk meninjau ulang artikel ini.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div
+                        v-else-if="!isEdit"
+                        class="mb-5 flex items-start gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2.5 text-sm text-zinc-600"
+                    >
+                        <Icon name="shield" :size="17" class="mt-0.5 shrink-0" />
+                        <p class="leading-relaxed">
+                            Artikel yang diajukan akan ditinjau moderator sebelum tampil di publik.
+                            Anda dapat menyimpannya sebagai draft untuk dilanjutkan nanti.
+                        </p>
+                    </div>
+
                     <label for="article-title" class="sr-only">Judul artikel</label>
                     <input
                         id="article-title"

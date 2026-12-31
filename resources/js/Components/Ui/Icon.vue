@@ -8,7 +8,10 @@ import {
     Bookmark,
     Check,
     ChevronRight,
+    Clock,
     Ellipsis,
+    FileText,
+    History,
     Flag,
     Globe,
     Hash,
@@ -77,6 +80,9 @@ const icons = {
     flag: Flag,
     'alert-triangle': AlertTriangle,
     ban: Ban,
+    clock: Clock,
+    'file-text': FileText,
+    history: History,
 };
 
 const icon = computed(() => icons[props.name] ?? null);

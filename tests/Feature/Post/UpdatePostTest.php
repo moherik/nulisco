@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Post;
 
+use App\Enums\PostStatus;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\PostMedia;
 use App\Models\User;
+use App\Services\Moderation\PostModerationService;
 use App\Services\Posts\ContentParser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -65,6 +67,12 @@ class UpdatePostTest extends TestCase
         $this->assertStringContainsString('/tags/diperbarui', $post->rendered_html);
         $this->assertStringContainsString('Isi baru tebal', (string) $post->excerpt);
         $this->assertNotNull($post->edited_at);
+        $this->assertSame(PostStatus::Pending, $post->status);
+        $this->assertSame(0, $author->fresh()->posts_count);
+
+        $admin = User::factory()->admin()->create();
+        app(PostModerationService::class)->approve($post, $admin);
+
         $this->assertSame(1, $author->fresh()->posts_count);
     }
 

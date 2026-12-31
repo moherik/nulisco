@@ -235,6 +235,15 @@ const emptyState = computed(() => {
                 </Link>
 
                 <Link
+                    v-if="route.has('my-posts.index')"
+                    :href="route('my-posts.index')"
+                    class="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 shadow-sm transition hover:bg-zinc-50"
+                >
+                    <Icon name="file-text" :size="17" />
+                    Draft & Status
+                </Link>
+
+                <Link
                     v-if="route.has('settings.profile.edit')"
                     :href="route('settings.profile.edit')"
                     class="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 shadow-sm transition hover:bg-zinc-50"

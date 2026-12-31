@@ -109,6 +109,10 @@ class RecountPostCounters extends Command
     {
         return DB::table('posts')
             ->whereNull('deleted_at')
+            ->where(function ($query): void {
+                $query->whereNotNull('parent_id')
+                    ->orWhere('status', 'published');
+            })
             ->groupBy('user_id')
             ->selectRaw('user_id as id, COUNT(*) as total')
             ->pluck('total', 'id')
@@ -181,6 +185,10 @@ class RecountPostCounters extends Command
         return DB::table('posts')
             ->whereNull('deleted_at')
             ->whereNotNull('quoted_post_id')
+            ->where(function ($query): void {
+                $query->whereNotNull('parent_id')
+                    ->orWhere('status', 'published');
+            })
             ->groupBy('quoted_post_id')
             ->selectRaw('quoted_post_id as id, COUNT(*) as total')
             ->pluck('total', 'id')
@@ -196,6 +204,7 @@ class RecountPostCounters extends Command
         return DB::table('post_tag')
             ->join('posts', 'posts.id', '=', 'post_tag.post_id')
             ->whereNull('posts.deleted_at')
+            ->where('posts.status', 'published')
             ->groupBy('post_tag.tag_id')
             ->selectRaw('post_tag.tag_id as id, COUNT(*) as total')
             ->pluck('total', 'id')

@@ -10,4 +10,6 @@ enum NotificationType: string
     case Quote = 'quote';
     case Follow = 'follow';
     case Mention = 'mention';
+    case PostApproved = 'post_approved';
+    case PostRejected = 'post_rejected';
 }

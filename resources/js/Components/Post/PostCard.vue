@@ -82,7 +82,22 @@ const moreMenuOpen = ref(false);
 const reportOpen = ref(false);
 const moreRoot = ref(null);
 
-const canReport = computed(() => Boolean(props.post?.id) && !canEdit.value);
+const canInteract = computed(() => props.post?.status === 'published');
+
+const statusBadgeClass = computed(() => {
+    const colors = {
+        warning: 'bg-amber-50 text-amber-700',
+        danger: 'bg-red-50 text-red-700',
+        success: 'bg-emerald-50 text-emerald-700',
+        gray: 'bg-zinc-100 text-zinc-600',
+    };
+
+    return colors[props.post?.status_color] ?? colors.gray;
+});
+
+const canReport = computed(
+    () => Boolean(props.post?.id) && !canEdit.value && canInteract.value,
+);
 
 const reportTarget = computed(() => ({
     type: 'post',
@@ -154,6 +169,14 @@ onBeforeUnmount(() => document.removeEventListener('click', closeMore));
                 </Link>
                 <span v-if="post.edited_at" class="text-xs text-zinc-400">· diedit</span>
                 <span
+                    v-if="post.status && post.status !== 'published'"
+                    class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                    :class="statusBadgeClass"
+                >
+                    <Icon name="clock" :size="11" />
+                    {{ post.status_label }}
+                </span>
+                <span
                     v-if="post.visibility === 'followers'"
                     class="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500"
                 >
@@ -203,6 +226,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeMore));
             <!-- Action bar -->
             <div class="mt-3 flex items-center gap-1 text-zinc-500">
                 <PostActions
+                    v-if="canInteract"
                     :post="post"
                     :interactive-reply="interactiveReply"
                     @reply="onReply"

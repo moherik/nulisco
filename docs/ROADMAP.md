@@ -170,6 +170,21 @@ Pola arsitektur yang konsisten sejak Fase 1: **migration → model/enum → serv
 
 ---
 
+## Fase 6 — Moderasi & Draft (selesai)
+
+**Tujuan**: artikel tidak langsung terbit; admin perlu menyetujui dulu. Penulis bisa menyimpan draft dan memantau status/riwayat artikel dari halaman khusus. Berlaku untuk artikel (termasuk kutipan), bukan balasan.
+
+- Enum `ModerationAction` (`submitted`, `approved`, `rejected`, `hidden`), status `Draft`/`Pending`/`Rejected`/`Hidden` + label & warna; tabel `post_moderation_events` dan kolom `published_at` pada `posts`.
+- `PostModerationService` (`recordSubmitted`, `approve`, `reject`, `hide`) + `PostPublicationService` (`apply`, `revert`, `refreshTagCounts`) memisahkan efek publikasi (counter user, kutipan, timeline, tag, notifikasi) dari status moderasi.
+- Alur: artikel baru → `Pending` + event `submitted`; admin setujui → `Published` + `PostApproved`; tolak dengan alasan → `Rejected` + `PostRejected`; sembunyikan → `Hidden` + revert publikasi. Edit artikel `Published` mengembalikannya ke `Pending`; edit artikel `Hidden` tetap `Hidden`.
+- Draft: `intent=draft` (judul atau isi boleh kosong, minimal salah satu), slug dibuat saat pertama diajukan; draft tidak muncul di feed/profil/pencarian dan tidak dapat dilihat publik.
+- Interaksi (`like`, `bookmark`, `repost`, `report`, balasan, kutipan) hanya untuk artikel `Published` lewat `PostPolicy::interact`; non-pemilik/admin mendapat 404 untuk artikel non-publik.
+- Halaman `GET /my-posts` (`MyPosts.vue`, tab `drafts`/`statuses` dengan `TabBar` gaya profil + `InfiniteScroll`) dan `GET /my-posts/{post}/history` (`MyPostHistory.vue`, hanya untuk pemilik/admin); diakses lewat tombol "Draft & Status" di profil (bukan modal).
+- Filament: aksi `Tolak` (wajib alasan, maks 500), `Setujui & terbitkan`, `Sembunyikan`; badge navigasi + statistik "Menunggu moderasi".
+- Test: `tests/Feature/Moderation/*` (draft, alur moderasi, akses/interaksi, endpoint my-posts) dan `tests/Feature/Admin/ModerationActionsTest.php`.
+
+---
+
 ## Catatan teknis lintas fase
 
 - **Verifikasi rutin**: `php artisan test`, `vendor/bin/pint --test`, `npm run build`; di mesin ini gunakan PHP yang punya ekstensi `intl` + `gd` (dibutuhkan Filament dan Intervention Image).

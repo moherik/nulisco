@@ -5,6 +5,8 @@ namespace App\Filament\Resources\Posts\Tables;
 use App\Enums\PostStatus;
 use App\Enums\PostVisibility;
 use App\Models\Post;
+use App\Models\User;
+use App\Services\Moderation\PostModerationService;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -14,6 +16,7 @@ use Filament\Actions\ForceDeleteAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\Textarea;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -85,16 +88,46 @@ class PostsTable
                     ->requiresConfirmation()
                     ->visible(fn (Post $record): bool => $record->status !== PostStatus::Hidden)
                     ->action(function (Post $record): void {
-                        $record->forceFill(['status' => PostStatus::Hidden])->save();
+                        $actor = auth()->user();
+
+                        app(PostModerationService::class)->hide(
+                            $record,
+                            $actor instanceof User ? $actor : null,
+                        );
+                    }),
+                Action::make('reject')
+                    ->label('Tolak')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('danger')
+                    ->schema([
+                        Textarea::make('note')
+                            ->label('Alasan penolakan')
+                            ->required()
+                            ->maxLength(500)
+                            ->rows(3),
+                    ])
+                    ->visible(fn (Post $record): bool => $record->status === PostStatus::Pending)
+                    ->action(function (Post $record, array $data): void {
+                        /** @var User $admin */
+                        $admin = auth()->user();
+
+                        app(PostModerationService::class)->reject(
+                            $record,
+                            $admin,
+                            (string) ($data['note'] ?? ''),
+                        );
                     }),
                 Action::make('publish')
-                    ->label('Publikasikan')
-                    ->icon('heroicon-o-eye')
+                    ->label('Setujui & terbitkan')
+                    ->icon('heroicon-o-check-circle')
                     ->color('success')
                     ->requiresConfirmation()
                     ->visible(fn (Post $record): bool => $record->status !== PostStatus::Published)
                     ->action(function (Post $record): void {
-                        $record->forceFill(['status' => PostStatus::Published])->save();
+                        /** @var User $admin */
+                        $admin = auth()->user();
+
+                        app(PostModerationService::class)->approve($record, $admin);
                     }),
                 DeleteAction::make(),
                 RestoreAction::make(),

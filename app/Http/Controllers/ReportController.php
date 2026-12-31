@@ -46,7 +46,7 @@ class ReportController extends Controller
         if ((string) $request->string('target_type') === 'post') {
             $post = Post::query()->findOrFail($targetId);
 
-            abort_unless(Gate::allows('view', $post), 404);
+            abort_unless(Gate::allows('view', $post) && Gate::allows('interact', $post), 404);
 
             return $post;
         }

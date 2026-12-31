@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Posts\Schemas;
 
-use App\Enums\PostStatus;
 use App\Enums\PostVisibility;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -25,10 +24,6 @@ class PostForm
                     ->relationship('category', 'name')
                     ->searchable()
                     ->preload(),
-                Select::make('status')
-                    ->options(PostStatus::class)
-                    ->default(PostStatus::Published)
-                    ->required(),
                 Select::make('visibility')
                     ->options(PostVisibility::class)
                     ->default(PostVisibility::Public)

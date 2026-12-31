@@ -2,7 +2,6 @@
 
 namespace App\Services\Moderation;
 
-use App\Enums\PostStatus;
 use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
 use App\Models\Post;
@@ -12,6 +11,10 @@ use Illuminate\Validation\ValidationException;
 
 class ReportService
 {
+    public function __construct(
+        protected PostModerationService $moderation,
+    ) {}
+
     /**
      * Submit a report for a post or an account (idempotent per reporter and target).
      */
@@ -68,8 +71,13 @@ class ReportService
     {
         $target = $report->reportable;
 
-        if ($target instanceof Post && $target->status !== PostStatus::Hidden) {
-            $target->forceFill(['status' => PostStatus::Hidden])->save();
+        if ($target instanceof Post) {
+            $admin = auth()->user();
+            $this->moderation->hide(
+                $target,
+                $admin instanceof User ? $admin : null,
+                'Disembunyikan melalui laporan.',
+            );
         }
     }
 

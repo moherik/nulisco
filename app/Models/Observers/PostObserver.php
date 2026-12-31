@@ -2,49 +2,43 @@
 
 namespace App\Models\Observers;
 
-use App\Enums\TimelineEntryType;
+use App\Enums\PostStatus;
 use App\Jobs\NotifyMentions;
 use App\Models\Post;
 use App\Models\PostMedia;
-use App\Models\Tag;
 use App\Models\TimelineEntry;
 use App\Models\User;
 use App\Notifications\PostQuoted;
 use App\Notifications\PostReplied;
 use App\Services\Feed\HotScore;
 use App\Services\Posts\MediaService;
-use Illuminate\Database\Eloquent\Builder;
+use App\Services\Posts\PostPublicationService;
 
 class PostObserver
 {
     public function created(Post $post): void
     {
+        if ($post->isArticle()) {
+            if ($post->status === PostStatus::Published) {
+                app(PostPublicationService::class)->apply($post);
+            }
+
+            return;
+        }
+
         User::whereKey($post->user_id)->increment('posts_count');
 
-        $parent = null;
+        $parent = Post::find($post->parent_id);
 
-        if ($post->parent_id !== null) {
-            $parent = Post::find($post->parent_id);
-
-            $this->eachAncestor($post->parent_id, function (Post $ancestor): void {
-                Post::whereKey($ancestor->id)->increment('replies_count');
-                app(HotScore::class)->refresh($ancestor->id);
-            });
-        }
-
-        if ($post->parent_id === null) {
-            TimelineEntry::query()->insertOrIgnore([
-                'actor_id' => $post->user_id,
-                'post_id' => $post->id,
-                'type' => TimelineEntryType::Post->value,
-                'created_at' => now(),
-            ]);
-        }
+        $this->eachAncestor($post->parent_id, function (Post $ancestor): void {
+            Post::whereKey($ancestor->id)->increment('replies_count');
+            app(HotScore::class)->refresh($ancestor->id);
+        });
 
         $excluded = [$post->user_id];
         $author = User::find($post->user_id);
 
-        if ($parent !== null && $parent->user_id !== $post->user_id) {
+        if ($parent !== null && $parent->user_id !== $post->user_id && $author !== null) {
             $excluded[] = $parent->user_id;
             $parent->author?->notify(new PostReplied($author, $post));
         }
@@ -55,24 +49,28 @@ class PostObserver
 
             $quoted = Post::find($post->quoted_post_id);
 
-            if ($quoted !== null && $quoted->user_id !== $post->user_id) {
+            if ($quoted !== null && $quoted->user_id !== $post->user_id && $author !== null) {
                 $excluded[] = $quoted->user_id;
                 $quoted->author?->notify(new PostQuoted($author, $post));
             }
         }
 
-        if ($author !== null && str_contains($post->body, '@')) {
+        if ($author !== null && str_contains((string) $post->body, '@')) {
             NotifyMentions::dispatch($post->id, array_values(array_unique($excluded)));
         }
     }
 
     public function deleted(Post $post): void
     {
-        User::whereKey($post->user_id)
-            ->where('posts_count', '>', 0)
-            ->decrement('posts_count');
+        if ($post->isArticle()) {
+            if ($post->status === PostStatus::Published) {
+                app(PostPublicationService::class)->revert($post);
+            }
+        } else {
+            User::whereKey($post->user_id)
+                ->where('posts_count', '>', 0)
+                ->decrement('posts_count');
 
-        if ($post->parent_id !== null) {
             $amount = 1 + $this->activeDescendantCount($post);
 
             $this->eachAncestor($post->parent_id, function (Post $ancestor) use ($amount): void {
@@ -82,19 +80,19 @@ class PostObserver
 
                 app(HotScore::class)->refresh($ancestor->id);
             });
-        }
 
-        if ($post->quoted_post_id !== null) {
-            Post::whereKey($post->quoted_post_id)
-                ->where('quotes_count', '>', 0)
-                ->decrement('quotes_count');
+            if ($post->quoted_post_id !== null) {
+                Post::whereKey($post->quoted_post_id)
+                    ->where('quotes_count', '>', 0)
+                    ->decrement('quotes_count');
 
-            app(HotScore::class)->refresh($post->quoted_post_id);
+                app(HotScore::class)->refresh($post->quoted_post_id);
+            }
         }
 
         TimelineEntry::query()->where('post_id', $post->id)->delete();
 
-        $this->refreshTagCounts($post);
+        app(PostPublicationService::class)->refreshTagCounts($post);
     }
 
     public function forceDeleting(Post $post): void
@@ -149,19 +147,5 @@ class PostObserver
         }
 
         return $count;
-    }
-
-    protected function refreshTagCounts(Post $post): void
-    {
-        $tagIds = $post->tags()->pluck('tags.id');
-
-        foreach ($tagIds as $tagId) {
-            $count = Post::whereHas(
-                'tags',
-                fn (Builder $query) => $query->where('tags.id', $tagId),
-            )->count();
-
-            Tag::whereKey($tagId)->update(['posts_count' => $count]);
-        }
     }
 }

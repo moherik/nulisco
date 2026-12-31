@@ -28,6 +28,8 @@ abstract class SocialNotification extends Notification implements ShouldQueue
 
     public ?string $postExcerpt = null;
 
+    public ?string $postTitle = null;
+
     public function __construct(User $actor, ?Post $post = null)
     {
         $this->actorId = $actor->id;
@@ -38,7 +40,8 @@ abstract class SocialNotification extends Notification implements ShouldQueue
         if ($post !== null) {
             $this->postId = $post->id;
             $this->postUrl = route('posts.show', ['post' => $post->slug ?? $post->id], false);
-            $this->postExcerpt = Str::limit($post->body, 120);
+            $this->postExcerpt = Str::limit((string) $post->body, 120);
+            $this->postTitle = $post->title;
         }
     }
 

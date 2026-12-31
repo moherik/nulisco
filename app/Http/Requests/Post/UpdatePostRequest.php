@@ -48,6 +48,7 @@ class UpdatePostRequest extends FormRequest
     {
         $post = $this->route('post');
         $isReply = $post instanceof Post && $post->isReply();
+        $isDraft = ! $isReply && (string) $this->input('intent', 'publish') === 'draft';
 
         $maxBody = $isReply
             ? (int) config('nulisco.posts.max_chars', 500)
@@ -60,13 +61,20 @@ class UpdatePostRequest extends FormRequest
         $maxMediaSize = (int) config('nulisco.posts.max_media_size_kb', 5120);
 
         return [
+            'intent' => $isReply
+                ? ['nullable', Rule::in(['publish'])]
+                : ['nullable', Rule::in(['publish', 'draft'])],
             'title' => $isReply
                 ? ['prohibited']
-                : ['required', 'string', 'max:'.$maxTitle],
+                : ($isDraft
+                    ? ['nullable', 'string', 'max:'.$maxTitle]
+                    : ['required', 'string', 'max:'.$maxTitle]),
             'excerpt' => $isReply
                 ? ['prohibited']
                 : ['nullable', 'string', 'max:'.$maxExcerpt],
-            'body' => ['required', 'string', 'max:'.$maxBody],
+            'body' => $isDraft
+                ? ['nullable', 'string', 'max:'.$maxBody]
+                : ['required', 'string', 'max:'.$maxBody],
             'visibility' => ['nullable', Rule::in([PostVisibility::Public->value, PostVisibility::Followers->value])],
             'category_id' => $isReply
                 ? ['prohibited']
@@ -130,6 +138,28 @@ class UpdatePostRequest extends FormRequest
                     );
                 }
             },
+            function (Validator $validator): void {
+                if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                $post = $this->route('post');
+
+                if (! $post instanceof Post || $post->isReply()) {
+                    return;
+                }
+
+                if ((string) $this->input('intent', 'publish') !== 'draft') {
+                    return;
+                }
+
+                $title = trim((string) $this->input('title', $post->title ?? ''));
+                $body = trim((string) $this->input('body', $post->body ?? ''));
+
+                if ($title === '' && $body === '') {
+                    $validator->errors()->add('body', 'Simpan draft memerlukan judul atau isi.');
+                }
+            },
         ];
     }
 
@@ -184,6 +214,7 @@ class UpdatePostRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'intent' => 'tindakan',
             'title' => 'judul',
             'excerpt' => 'deskripsi singkat',
             'body' => 'isi konten',

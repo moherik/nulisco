@@ -2,10 +2,12 @@
 
 namespace Tests\Feature\Post;
 
+use App\Enums\PostStatus;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\Tag;
 use App\Models\User;
+use App\Services\Moderation\PostModerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -65,7 +67,14 @@ class CreatePostTest extends TestCase
         $this->assertNull($post->root_id);
         $this->assertStringContainsString('<h2>Judul</h2>', $post->rendered_html);
         $this->assertStringContainsString('<strong>tebal</strong>', $post->rendered_html);
+        $this->assertSame(PostStatus::Pending, $post->status);
+        $this->assertSame(0, $user->fresh()->posts_count);
+
+        $admin = User::factory()->admin()->create();
+        app(PostModerationService::class)->approve($post, $admin);
+
         $this->assertSame(1, $user->fresh()->posts_count);
+        $this->assertNotNull($post->fresh()->published_at);
     }
 
     public function test_excerpt_is_generated_from_the_body(): void
@@ -176,6 +185,9 @@ class CreatePostTest extends TestCase
             ['laravel', 'php', 'web', 'hashtag'],
             $post->tags()->pluck('slug')->all(),
         );
+
+        $admin = User::factory()->admin()->create();
+        app(PostModerationService::class)->approve($post, $admin);
 
         $tag = Tag::where('slug', 'hashtag')->firstOrFail();
         $this->assertSame(1, $tag->posts_count);

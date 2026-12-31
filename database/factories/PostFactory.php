@@ -69,6 +69,31 @@ class PostFactory extends Factory
         ]);
     }
 
+    public function draft(): static
+    {
+        return $this->state(fn () => [
+            'status' => PostStatus::Draft,
+            'slug' => null,
+            'published_at' => null,
+        ]);
+    }
+
+    public function pending(): static
+    {
+        return $this->state(fn () => [
+            'status' => PostStatus::Pending,
+            'published_at' => null,
+        ]);
+    }
+
+    public function rejected(): static
+    {
+        return $this->state(fn () => [
+            'status' => PostStatus::Rejected,
+            'published_at' => null,
+        ]);
+    }
+
     public function followersOnly(): static
     {
         return $this->state(fn () => [

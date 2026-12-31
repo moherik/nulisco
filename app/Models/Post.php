@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Storage;
 
@@ -44,6 +45,7 @@ class Post extends Model
         'visibility',
         'status',
         'edited_at',
+        'published_at',
     ];
 
     /**
@@ -53,7 +55,7 @@ class Post extends Model
      */
     protected $attributes = [
         'visibility' => 'public',
-        'status' => 'published',
+        'status' => 'pending',
     ];
 
     /**
@@ -68,6 +70,7 @@ class Post extends Model
             'visibility' => PostVisibility::class,
             'status' => PostStatus::class,
             'edited_at' => 'datetime',
+            'published_at' => 'datetime',
             'hot_score' => 'decimal:4',
             'likes_count' => 'integer',
             'replies_count' => 'integer',
@@ -252,11 +255,35 @@ class Post extends Model
     }
 
     /**
+     * @return HasMany<PostModerationEvent, $this>
+     */
+    public function moderationEvents(): HasMany
+    {
+        return $this->hasMany(PostModerationEvent::class)->orderBy('created_at')->orderBy('id');
+    }
+
+    /**
+     * @return HasOne<PostModerationEvent, $this>
+     */
+    public function latestModerationEvent(): HasOne
+    {
+        return $this->hasOne(PostModerationEvent::class)->latestOfMany();
+    }
+
+    /**
      * @param  Builder<Post>  $query
      */
     public function scopePublished(Builder $query): void
     {
         $query->where('status', PostStatus::Published->value);
+    }
+
+    /**
+     * @param  Builder<Post>  $query
+     */
+    public function scopePending(Builder $query): void
+    {
+        $query->where('status', PostStatus::Pending->value);
     }
 
     /**
@@ -357,6 +384,36 @@ class Post extends Model
     public function isReply(): bool
     {
         return $this->parent_id !== null;
+    }
+
+    public function isArticle(): bool
+    {
+        return $this->parent_id === null;
+    }
+
+    public function isPublished(): bool
+    {
+        return $this->status === PostStatus::Published;
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === PostStatus::Draft;
+    }
+
+    public function isPending(): bool
+    {
+        return $this->status === PostStatus::Pending;
+    }
+
+    public function isRejected(): bool
+    {
+        return $this->status === PostStatus::Rejected;
+    }
+
+    public function isHidden(): bool
+    {
+        return $this->status === PostStatus::Hidden;
     }
 
     public function isEdited(): bool

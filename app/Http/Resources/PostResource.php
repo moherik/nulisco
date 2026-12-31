@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\PostStatus;
 use App\Models\Post;
 use App\Models\PostMedia;
 use App\Models\Tag;
@@ -40,6 +41,11 @@ class PostResource extends JsonResource
             'cover_from_body' => $post->cover_from_body,
             'category' => $this->categoryData($post),
             'visibility' => $post->visibility->value,
+            'status' => $post->status->value,
+            'status_label' => $post->status->label(),
+            'status_color' => $post->status->getColor(),
+            'published_at' => $post->published_at?->toIso8601String(),
+            'moderation' => $this->moderationData($post),
             'created_at' => $post->created_at?->toIso8601String(),
             'edited_at' => $post->edited_at?->toIso8601String(),
             'author' => $author ? [
@@ -78,11 +84,32 @@ class PostResource extends JsonResource
             'viewer' => [
                 'can_edit' => $viewer !== null && $viewer->can('update', $post),
                 'can_delete' => $viewer !== null && $viewer->can('delete', $post),
+                'can_interact' => $post->status === PostStatus::Published && ! $post->trashed(),
                 'liked' => (bool) ($post->viewer_liked ?? false),
                 'bookmarked' => (bool) ($post->viewer_bookmarked ?? false),
                 'reposted' => (bool) ($post->viewer_reposted ?? false),
                 'following_author' => (bool) ($post->viewer_following_author ?? false),
             ],
+        ];
+    }
+
+    /**
+     * Latest moderation note for the owner/admin preview.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function moderationData(Post $post): ?array
+    {
+        if (! $post->relationLoaded('latestModerationEvent') || $post->latestModerationEvent === null) {
+            return null;
+        }
+
+        $event = $post->latestModerationEvent;
+
+        return [
+            'action' => $event->action->value,
+            'note' => $event->note,
+            'created_at' => $event->created_at?->toIso8601String(),
         ];
     }
 
@@ -101,6 +128,14 @@ class PostResource extends JsonResource
         $author = $quoted->author;
 
         if ($author?->isSuspended() && ! ($viewer?->isAdmin() ?? false)) {
+            return null;
+        }
+
+        if (
+            $quoted->status !== PostStatus::Published
+            && ! ($viewer?->isAdmin() ?? false)
+            && $viewer?->id !== $quoted->user_id
+        ) {
             return null;
         }
 

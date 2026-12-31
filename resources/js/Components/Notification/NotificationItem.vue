@@ -17,6 +17,8 @@ const icons = {
     quote: 'quote',
     follow: 'user',
     mention: 'mail',
+    post_approved: 'check',
+    post_rejected: 'alert-triangle',
 };
 
 const icon = computed(() => icons[props.notification.type] ?? 'bell');
@@ -56,6 +58,13 @@ const unread = computed(() => !props.notification.is_read);
                 class="mt-1 block truncate text-xs text-zinc-500"
             >
                 {{ notification.post.excerpt }}
+            </span>
+
+            <span
+                v-if="notification.note"
+                class="mt-1 block rounded-lg bg-red-50 px-2 py-1 text-xs leading-relaxed text-red-700"
+            >
+                {{ notification.note }}
             </span>
 
             <span class="mt-1 block text-xs text-zinc-400">

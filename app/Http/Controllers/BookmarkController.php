@@ -58,14 +58,14 @@ class BookmarkController extends Controller
 
     public function store(Request $request, Post $post): JsonResponse
     {
-        abort_unless(Gate::allows('view', $post), 404);
+        abort_unless(Gate::allows('view', $post) && Gate::allows('interact', $post), 404);
 
         return response()->json($this->bookmarks->bookmark($request->user(), $post));
     }
 
     public function destroy(Request $request, Post $post): JsonResponse
     {
-        abort_unless(Gate::allows('view', $post), 404);
+        abort_unless(Gate::allows('view', $post) && Gate::allows('interact', $post), 404);
 
         return response()->json($this->bookmarks->unbookmark($request->user(), $post));
     }

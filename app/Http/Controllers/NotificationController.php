@@ -87,6 +87,7 @@ class NotificationController extends Controller
             'id' => $notification->id,
             'type' => $data['type'] ?? 'system',
             'message' => $data['message'] ?? '',
+            'note' => $data['moderation_note'] ?? null,
             'actor' => $data['actor'] ?? null,
             'post' => $data['post'] ?? null,
             'url' => $data['target_url'] ?? null,
