@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { InfiniteScroll, Link, router, usePage } from '@inertiajs/vue3';
 import AppLayout from '@/Layouts/AppLayout.vue';
 import Icon from '@/Components/Ui/Icon.vue';
@@ -72,9 +72,28 @@ const postHref = (post) => post.url ?? route('posts.show', post.slug ?? post.id)
 
 const editHref = (post) => route('posts.edit', post.slug ?? post.id);
 
-const historyHref = (post) => route('my-posts.history', post.slug ?? post.id);
+const historyHref = (post) => route('my-posts.history', post.id);
+
+/* -------------------------------------------------- Action menu */
+
+const openMenuId = ref(null);
+
+const toggleMenu = (post) => {
+    openMenuId.value = openMenuId.value === post.id ? null : post.id;
+};
+
+const closeMenu = (event) => {
+    if (!event.target.closest('[data-post-menu]')) {
+        openMenuId.value = null;
+    }
+};
+
+onMounted(() => document.addEventListener('click', closeMenu));
+onBeforeUnmount(() => document.removeEventListener('click', closeMenu));
 
 const destroy = (post) => {
+    openMenuId.value = null;
+
     if (
         typeof window !== 'undefined' &&
         !window.confirm(`Hapus "${postTitle(post)}"? Tindakan ini tidak dapat dibatalkan.`)
@@ -120,89 +139,101 @@ const destroy = (post) => {
             class="divide-y divide-zinc-200"
         >
             <template #default>
-                <article v-for="post in items" :key="post.id" class="px-4 py-4">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0 flex-1">
-                            <Link
-                                :href="postHref(post)"
-                                class="block truncate text-sm font-semibold text-zinc-900 hover:underline"
-                            >
-                                {{ postTitle(post) }}
-                            </Link>
-                            <p class="mt-0.5 line-clamp-2 text-xs leading-relaxed text-zinc-500">
-                                {{ post.excerpt || post.body || 'Tidak ada konten' }}
-                            </p>
-                        </div>
-
-                        <span
-                            class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                            :class="badgeClass(post.status_color)"
-                        >
-                            <Icon
-                                :name="post.status === 'draft' ? 'file-text' : 'clock'"
-                                :size="11"
-                            />
-                            {{ post.status_label }}
-                        </span>
-                    </div>
-
-                    <p
-                        v-if="post.moderation?.note"
-                        class="mt-2 rounded-lg bg-red-50 px-2.5 py-1.5 text-xs leading-relaxed text-red-700"
-                    >
-                        <span class="font-semibold">Catatan moderator:</span>
-                        {{ post.moderation.note }}
-                    </p>
-
-                    <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
-                        <span class="text-zinc-400">{{ timeAgo(post.created_at) }}</span>
-                        <span class="flex-1" />
-
+                <div
+                    v-for="post in items"
+                    :key="post.id"
+                    class="flex items-center gap-3 px-4 py-3"
+                >
+                    <div class="min-w-0 flex-1">
                         <Link
-                            v-if="post.status === 'draft'"
-                            :href="editHref(post)"
-                            class="inline-flex items-center gap-1 rounded-lg bg-zinc-900 px-2.5 py-1 font-semibold text-white transition hover:bg-zinc-800"
+                            :href="postHref(post)"
+                            class="block truncate text-sm font-semibold text-zinc-900 hover:underline"
                         >
-                            <Icon name="edit" :size="12" />
-                            Lanjutkan menulis
+                            {{ postTitle(post) }}
                         </Link>
 
-                        <template v-else>
-                            <Link
-                                :href="postHref(post)"
-                                class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900"
-                            >
-                                Lihat
-                            </Link>
+                        <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+                            <span>{{ timeAgo(post.created_at) }}</span>
+                            <template v-if="tab !== 'drafts'">
+                                <span class="text-zinc-300">·</span>
+                                <span
+                                    class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                    :class="badgeClass(post.status_color)"
+                                >
+                                    <Icon name="clock" :size="11" />
+                                    {{ post.status_label }}
+                                </span>
+                            </template>
+                        </div>
+                    </div>
 
-                            <Link
-                                v-if="post.status !== 'hidden'"
-                                :href="editHref(post)"
-                                class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900"
-                            >
-                                <Icon name="edit" :size="12" />
-                                Edit
-                            </Link>
-
-                            <Link
-                                :href="historyHref(post)"
-                                class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900"
-                            >
-                                <Icon name="history" :size="12" />
-                                Riwayat
-                            </Link>
-                        </template>
-
+                    <div class="relative shrink-0" data-post-menu>
                         <button
                             type="button"
-                            class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-medium text-zinc-500 transition hover:bg-red-50 hover:text-red-600"
-                            @click="destroy(post)"
+                            class="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+                            :aria-expanded="openMenuId === post.id"
+                            aria-label="Aksi artikel"
+                            @click.stop="toggleMenu(post)"
                         >
-                            <Icon name="trash" :size="12" />
-                            Hapus
+                            <Icon name="more-vertical" :size="18" />
                         </button>
+
+                        <div
+                            v-if="openMenuId === post.id"
+                            class="absolute right-0 top-full z-30 mt-1 w-44 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-lg"
+                        >
+                            <template v-if="post.status === 'draft'">
+                                <Link
+                                    :href="editHref(post)"
+                                    class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-zinc-700 transition hover:bg-zinc-50"
+                                    @click="openMenuId = null"
+                                >
+                                    <Icon name="edit" :size="15" />
+                                    Lanjutkan menulis
+                                </Link>
+                            </template>
+
+                            <template v-else>
+                                <Link
+                                    :href="postHref(post)"
+                                    class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-zinc-700 transition hover:bg-zinc-50"
+                                    @click="openMenuId = null"
+                                >
+                                    <Icon name="file-text" :size="15" />
+                                    Lihat
+                                </Link>
+
+                                <Link
+                                    v-if="post.status !== 'hidden'"
+                                    :href="editHref(post)"
+                                    class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-zinc-700 transition hover:bg-zinc-50"
+                                    @click="openMenuId = null"
+                                >
+                                    <Icon name="edit" :size="15" />
+                                    Edit
+                                </Link>
+
+                                <Link
+                                    :href="historyHref(post)"
+                                    class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-zinc-700 transition hover:bg-zinc-50"
+                                    @click="openMenuId = null"
+                                >
+                                    <Icon name="history" :size="15" />
+                                    Riwayat
+                                </Link>
+                            </template>
+
+                            <button
+                                type="button"
+                                class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-red-600 transition hover:bg-red-50"
+                                @click="destroy(post)"
+                            >
+                                <Icon name="trash" :size="15" />
+                                Hapus
+                            </button>
+                        </div>
                     </div>
-                </article>
+                </div>
             </template>
 
             <template #next="{ loading }">
